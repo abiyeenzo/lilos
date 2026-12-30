@@ -183,8 +183,8 @@ static void cmd_mem(int argc, char **argv) {
             ((uint32_t)_end - 0x10000) / 1024);
     kprintf("heap   : %u Ko utilisés, %u Ko libres, %u blocs\n",
             s.used / 1024, s.free / 1024, s.blocks);
-    kprintf("paging : PAE, identité sur %u Mo, NX %s, W^X actif\n",
-            RAM_MAP_END / (1024 * 1024), paging_nx_enabled() ? "actif" : "indisponible");
+    kprintf("paging : %s, identité sur %u Mo, NX %s, W^X actif\n",
+            paging_pae_enabled() ? "PAE" : "32 bits", RAM_MAP_END / (1024 * 1024), paging_nx_enabled() ? "actif" : "indisponible");
 }
 
 #define cpuid cpuid_leaf
@@ -380,16 +380,14 @@ static void cmd_net(int argc, char **argv) {
         net_ip = ip; net_gw = gw; net_dns = dns; net_mask = mask;
         net_arp_flush();
     }
-    if (!nic_present()) {
-        kputs("aucune carte réseau (RTL8139 attendue : qemu -nic user,model=rtl8139)\n");
+    const struct nic *nic = nic_get();
+    if (!nic) {
+        kputs("aucune carte réseau reconnue (RTL8139, Intel PRO/1000 ou AMD PCnet)\n");
         return;
     }
-    kprintf("carte    : RTL8139, MAC %02x:%02x:%02x:%02x:%02x:%02x, %u trames perdues\n",
-            net_mac[0], net_mac[1], net_mac[2], net_mac[3], net_mac[4], net_mac[5], nic_dropped());
-    uint32_t st[8];
-    nic_status(st);
-    kprintf("réception : %u trames, %u remises à zéro ; CR=%02x CAPR=%u CBR=%u ISR=%04x IMR=%04x anneau=%u\n",
-            st[0], st[1], st[5], st[3], st[4], st[6], st[7], st[2]);
+    kprintf("carte    : %s, MAC %02x:%02x:%02x:%02x:%02x:%02x, %u trames perdues\n",
+            nic->name, net_mac[0], net_mac[1], net_mac[2], net_mac[3], net_mac[4], net_mac[5], nic->dropped);
+    kprintf("réception : %u trames, %u remises à zéro\n", nic->received, nic->resets);
     kputs("adresse  : "); print_ip(net_ip);
     kputs("\npasserelle : "); print_ip(net_gw);
     kputs("\nDNS      : "); print_ip(net_dns);

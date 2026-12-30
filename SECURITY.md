@@ -46,6 +46,7 @@ LilOS est un système d'exploitation pédagogique. Il n'a pas été audité et n
 ## Limites connues
 
 - Le disque de données n'est pas chiffré : qui a le disque peut lire les fichiers et tenter de deviner les mots de passe à partir de leurs empreintes.
+- Sans PAE (processeur ancien, ou réglage par défaut de VirtualBox), il n'y a pas de bit NX : les données et les piles sont exécutables. Cochez « Activer PAE/NX » dans VirtualBox pour l'avoir.
 - Le noyau est à une adresse fixe. Les programmes utilisateur n'ont pas de canari.
 - Sans RDRAND, l'aléa vient du compteur de cycles, des ticks et des frappes au clavier : avant les premières frappes, il reste faible.
 - L'ARP n'authentifie pas : un attaquant sur le même réseau local peut répondre à une requête légitime avant la bonne machine.

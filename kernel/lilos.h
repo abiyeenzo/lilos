@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdarg.h>
 
-#define LILOS_VERSION "0.5.1"
+#define LILOS_VERSION "0.6.0"
 
 #define TIMER_HZ     100
 #define HEAP_START   0x100000u
@@ -130,7 +130,9 @@ static inline void cpuid_leaf(uint32_t leaf, uint32_t *r) {
 
 /* --- paging.c --- */
 void paging_init(void);
+int  paging_pae_enabled(void);
 int  paging_nx_enabled(void);
+void *paging_map_io(uint32_t phys, uint32_t len);
 int  paging_range_mapped(uint32_t addr, uint32_t len);
 void paging_guard(void *page);
 void user_init(void);
@@ -207,21 +209,34 @@ void     user_abort(int status) __attribute__((noreturn));
 int      user_kill_pending(void);
 void     user_ctrlc(void);
 int      user_running(void);
-uint32_t paging_kernel_pdpt(void);
-uint32_t paging_kernel_pd(void);
-int      paging_nx_on(void);
+uint32_t paging_kernel_cr3(void);
+uint32_t paging_space(const uint32_t tables[3], uint32_t win);
+void     paging_user_map(const uint32_t tables[3], uint32_t win, uint32_t page, uint32_t phys, int write);
+int      paging_user_ok(const uint32_t tables[3], uint32_t win, uint32_t page, int write);
 uint32_t utf8_encode(uint32_t cp, char *out);
 
-/* --- pci.c, rtl8139.c, net.c, net_app.c : reseau --- */
+/* --- pci.c, nic.c et ses pilotes, net.c, net_app.c : reseau --- */
 struct pci_dev { uint8_t bus, dev, fn; };
 uint32_t pci_read32(uint8_t bus, uint8_t dev, uint8_t fn, uint8_t off);
 void     pci_write32(uint8_t bus, uint8_t dev, uint8_t fn, uint8_t off, uint32_t v);
 int      pci_find(uint16_t vendor, uint16_t device, struct pci_dev *out);
 
-int      rtl8139_init(void);
+#define FRAME_MAX 1536
+struct nic {
+    const char *name;
+    uint8_t  mac[6];
+    int      (*send)(const uint8_t *frame, uint32_t len);   /* 60 a 1514 octets */
+    int      (*recv)(uint8_t *frame);   /* longueur, 0 si rien n'attend, -1 pour une trame refusee */
+    uint32_t received, dropped, resets;
+};
+extern struct nic rtl8139, e1000, pcnet;
+int      rtl8139_probe(void);
+int      e1000_probe(void);
+int      pcnet_probe(void);
+void    *nic_dma_alloc(uint32_t size);
+const struct nic *nic_init(void);
+const struct nic *nic_get(void);
 int      nic_present(void);
-uint32_t nic_dropped(void);
-void     nic_status(uint32_t out[8]);
 int      nic_send(const uint8_t *frame, uint32_t len);
 void     net_poll(void);
 

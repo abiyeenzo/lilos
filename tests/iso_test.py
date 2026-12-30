@@ -16,8 +16,10 @@ MODES = {
     "disque": ["-snapshot", "-drive", f"format=raw,file={iso}"],
 }
 echecs = 0
+# les reglages par defaut de VirtualBox pour un systeme inconnu : ni PAE, ni RTL8139
+MODES["CD, comme dans VirtualBox"] = MODES["CD"] + ["-nic", "user,model=pcnet"]
 for nom, args in MODES.items():
-    vm = vmmod.Vm(disk=args)
+    vm = vmmod.Vm(cpu=vmmod.SANS_PAE if "VirtualBox" in nom else None, disk=args)
     try:
         ok = vm.wait(r"LilOS prêt", 0, 60)
         if ok:

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Attaques contre le noyau depuis un processus utilisateur non privilegie.
 Chaque attaque doit etre refusee (REFUSE) ou tuer le processus sans que le
-systeme ne tombe : apres chacune, un programme sain doit encore tourner."""
+systeme ne tombe : apres chacune, un programme sain doit encore tourner.
+Usage : attack_test.py [image] [sans-pae]"""
 import os, re, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vm as vmmod
@@ -43,7 +44,10 @@ ATTACKS = {
     55: (r"ok quota", "remplissage de la table des fichiers"),
 }
 
-vm = vmmod.Vm(cpu="max")
+sans_pae = "sans-pae" in sys.argv[2:]
+if sans_pae:                            # pas de bit NX : les donnees restent executables, dans le seul processus
+    ATTACKS[35] = (r"tué|FIN", "execution de donnees : sans effet hors du processus")
+vm = vmmod.Vm(cpu=vmmod.SANS_PAE if sans_pae else "max")
 vm.wait(r"LilOS prêt", 0, 60)
 vmmod.provision(vm)
 vmmod.login(vm, vmmod.USER, vmmod.USER_PW)

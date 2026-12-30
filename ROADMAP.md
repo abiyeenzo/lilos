@@ -8,7 +8,7 @@ Cette feuille de route est ouverte : chaque ligne devient un ticket, et chacun p
 - Mode utilisateur (ring 3), appels système, isolation des processus
 - Ordonnanceur préemptif, programmes en arrière-plan
 - Comptes multi-utilisateurs, mots de passe salés, droits sur les fichiers
-- Réseau : RTL8139, ARP, IPv4, ICMP, UDP, TCP et HTTP (clients), DNS, DHCP
+- Réseau : RTL8139, Intel PRO/1000, AMD PCnet, ARP, IPv4, ICMP, UDP, TCP et HTTP (clients), DNS, DHCP
 - Vérification de signatures Ed25519 dans le noyau (commande `verifier`)
 - Client TLS 1.3 avec vérification des certificats, HTTPS
 - Mise à jour du noyau (`miseajour`) : deux emplacements, retour arrière, refus des anciennes versions

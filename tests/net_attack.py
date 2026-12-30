@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Attaque reseau en conditions reelles : ce script EST le reseau de la VM
 (-netdev socket) et lui envoie des paquets hostiles. Verifie les reponses
-attendues, l'absence de reponse aux paquets invalides, et que le systeme tient."""
+attendues, l'absence de reponse aux paquets invalides, et que le systeme tient.
+Usage : net_attack.py [image] [rtl8139|e1000|pcnet]"""
 import os, random, re, socket, struct, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vm as vmmod
 
 vmmod.IMG = sys.argv[1] if len(sys.argv) > 1 else "build/lilos.img"
-PORT = 23000 + os.getpid() % 2000
+CARTE = sys.argv[2] if len(sys.argv) > 2 else "rtl8139"
+with socket.create_server(("127.0.0.1", 0)) as _s: PORT = _s.getsockname()[1]
 GUEST_MAC = bytes.fromhex("525400123456")
 PEER_MAC = bytes.fromhex("525500000099")
 GW_MAC = bytes.fromhex("525500000002")
@@ -80,7 +82,7 @@ def check(name, ok, extra=""):
     if not ok: failures.append(name)
 
 vm = vmmod.Vm(extra=["-netdev", f"socket,id=n0,listen=127.0.0.1:{PORT}",
-                     "-device", "rtl8139,netdev=n0,mac=52:54:00:12:34:56"])
+                     "-device", f"{CARTE},netdev=n0,mac=52:54:00:12:34:56"])
 net = Net(); net.connect()
 vm.wait(r"LilOS prêt", 0, 60)
 vmmod.provision(vm); vmmod.login(vm)

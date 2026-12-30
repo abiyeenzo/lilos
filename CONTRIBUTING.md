@@ -59,7 +59,7 @@ Messages de commit : courts, factuels, à l'impératif ou au présent (`Corrige 
 Ces zones touchent à la sécurité : elles demandent un test d'attaque ou un fuzzer avec le changement, et seront relues avec soin.
 
 - `kernel/user.c`, `kernel/interrupts.c`, `kernel/paging.c` : frontière entre le noyau et les processus
-- `kernel/net.c`, `kernel/rtl8139.c` : tout ce qui vient du réseau est hostile
+- `kernel/net.c`, `kernel/rtl8139.c`, `kernel/e1000.c`, `kernel/pcnet.c` : tout ce qui vient du réseau est hostile
 - `kernel/users.c`, `kernel/sha256.c`, `kernel/fs.c` : comptes, mots de passe, droits
 
 ## Ajouter une commande au shell

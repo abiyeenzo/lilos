@@ -2,6 +2,13 @@
 
 Les versions suivent [SemVer](https://semver.org/lang/fr/). Chaque image publiée est signée, voir [Vérifier une release](https://abiyeenzo.github.io/lilos/docs.html).
 
+## 0.6.0 (30 décembre 2026)
+
+### Ajouts
+
+- LilOS démarre dans VirtualBox sans réglage : quand le processeur n'a pas PAE, ou que la machine virtuelle le cache, le noyau passe à la pagination 32 bits au lieu de s'arrêter. Sans PAE il n'y a pas de bit NX : les données restent exécutables, les autres protections ne changent pas.
+- Réseau dans VirtualBox : pilotes Intel PRO/1000 (82540EM, 82543GC, 82545EM) et AMD PCnet (PCI II, FAST III), en plus de la RTL8139. La carte est reconnue au démarrage.
+
 ## 0.5.1 (30 décembre 2026)
 
 ### Sécurité

@@ -5,16 +5,11 @@
  * Plusieurs processus et le shell se partagent le processeur. Un processus est
  * preempte au tick du timer, mais seulement en ring 3 : le noyau ne l'est jamais,
  * il ne cede la main qu'en attendant (clavier, sommeil). Chaque processus a sa
- * pile noyau et son propre espace d'adressage PAE :
+ * pile noyau et son propre espace d'adressage :
  * le noyau (identite 0-32 Mo, jamais accessible en ring 3) et une fenetre
  * utilisateur de 2 Mo faite de pages tirees d'un pool. La fenetre est placee au
  * hasard entre 0x40000000 et 0x80000000, l'image et la pile au hasard dedans.
  *   code (lecture + execution), donnees et pile (ecriture, non executable) */
-
-#define P_PRESENT 1ull
-#define P_RW      2ull
-#define P_USER    4ull
-#define P_NX      (1ull << 63)
 
 #define UHDR_MAGIC     0x474F5250u
 #define IMAGE_MAX      (64u * 4096)
@@ -77,9 +72,8 @@ struct proc {
     int      used, done, killed, status, level;
     uint32_t pid, uid, wake, cr3, kesp;
     char     name[16], cwd[FS_PATH_MAX];
-    uint64_t *pt;
     uint32_t win;                       /* adresse de la fenetre */
-    uint32_t frames[MAX_FRAMES];
+    uint32_t frames[MAX_FRAMES];        /* d'abord les trois tables de pages */
     int      nframes;
 };
 
@@ -117,7 +111,7 @@ int user_yield(void) {
         uint32_t *save = cur ? &cur->kesp : &shell_esp;
         cur = next;
         if (next) tss_set_esp0(kstack_top(next));
-        __asm__ volatile ("mov %0, %%cr3" : : "r"(next ? next->cr3 : (uint32_t)paging_kernel_pdpt()) : "memory");
+        __asm__ volatile ("mov %0, %%cr3" : : "r"(next ? next->cr3 : paging_kernel_cr3()) : "memory");
         context_switch(save, next ? next->kesp : shell_esp);
     }
     irq_restore(f);
@@ -195,11 +189,8 @@ static int uptr_ok(uint32_t addr, uint32_t len, int write) {
     if (len == 0) return 1;
     uint32_t last = addr + len - 1;
     if (addr < cur->win || last < addr || last >= cur->win + WIN_SIZE) return 0;
-    for (uint32_t pg = (addr - cur->win) >> 12; pg <= (last - cur->win) >> 12; pg++) {
-        uint64_t e = cur->pt[pg];
-        if (!(e & P_PRESENT) || !(e & P_USER)) return 0;
-        if (write && !(e & P_RW)) return 0;
-    }
+    for (uint32_t pg = (addr - cur->win) >> 12; pg <= (last - cur->win) >> 12; pg++)
+        if (!paging_user_ok(cur->frames, cur->win, pg, write)) return 0;
     return 1;
 }
 
@@ -270,13 +261,9 @@ int user_run(const char *prog, int argc, char **argv, uint32_t uid, int level, u
     }
     if (!q || (uid != 0 && others >= USER_PROCS)) return USER_NOSLOT;
     memset(q, 0, sizeof(*q));
-    uint32_t pdpt = take(q->frames, &q->nframes);
-    uint32_t pd = take(q->frames, &q->nframes);
-    uint32_t pt = take(q->frames, &q->nframes);
-    if (!pdpt || !pd || !pt) { proc_free(q); return -1; }
+    for (int i = 0; i < 3; i++)
+        if (!take(q->frames, &q->nframes)) { proc_free(q); return -1; }
 
-    uint64_t nx = paging_nx_on() ? P_NX : 0;
-    uint64_t *ptab = (uint64_t *)pt;
     uint32_t npages = (h->bss_end + 4095) / 4096;
     uint32_t text_pages = h->text_end / 4096;
     uint32_t stack_top_frame = 0;
@@ -303,15 +290,13 @@ int user_run(const char *prog, int argc, char **argv, uint32_t uid, int level, u
             uint32_t n = h->data_end - off;
             memcpy((void *)f, p->start + off, n > 4096 ? 4096 : n);
         }
-        ptab[image_page + i] = i < text_pages ? ((uint64_t)f | P_PRESENT | P_USER)
-                                 : ((uint64_t)f | P_PRESENT | P_USER | P_RW | nx);
+        paging_user_map(q->frames, q->win, image_page + i, f, i >= text_pages);
     }
     if (relocate(q, p, load) < 0) { proc_free(q); return -1; }
     for (uint32_t i = 0; i < STACK_PAGES; i++) {
         uint32_t f = take(q->frames, &q->nframes);
         if (!f) { proc_free(q); return -1; }
-        ptab[stack_page + i] =
-            (uint64_t)f | P_PRESENT | P_USER | P_RW | nx;
+        paging_user_map(q->frames, q->win, stack_page + i, f, 1);
         stack_top_frame = f;
     }
 
@@ -334,12 +319,7 @@ int user_run(const char *prog, int argc, char **argv, uint32_t uid, int level, u
     sp &= ~15u;
     memcpy((void *)(stack_top_frame + (sp - base_virt)), words, nw * 4);
 
-    ((uint64_t *)pd)[slot] = (uint64_t)pt | P_PRESENT | P_RW | P_USER;
-    ((uint64_t *)pdpt)[0] = (uint64_t)paging_kernel_pd() | P_PRESENT;
-    ((uint64_t *)pdpt)[1] = (uint64_t)pd | P_PRESENT;
-
-    q->pt = ptab;
-    q->cr3 = pdpt;
+    q->cr3 = paging_space(q->frames, q->win);
     q->pid = next_pid++;
     q->uid = uid;
     q->level = level;

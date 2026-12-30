@@ -32,6 +32,11 @@ for _key, (_n, _s, _a) in AZERTY.items():
             CHAR2KEY[_ch] = _mod + _key
 
 
+# Ce que VirtualBox montre par defaut a un systeme 32 bits inconnu
+SANS_PAE = "qemu32,-pae,-nx"
+CARTES = {"rtl8139": "RTL8139", "e1000": "Intel PRO/1000", "pcnet": "AMD PCnet"}
+
+
 class Vm:
     def __init__(self, cpu=None, net=False, extra=None, disk=None):
         self.dir = tempfile.mkdtemp()
@@ -40,7 +45,7 @@ class Vm:
         self.proc = subprocess.Popen(
             [QEMU] + (disk or ["-drive", f"format=raw,file={IMG}"]) + ["-display", "none",
              "-serial", f"file:{self.log}", "-monitor", f"unix:{self.mon},server,nowait",
-             "-no-reboot"] + (["-cpu", cpu] if cpu else []) + (["-nic", "user,model=rtl8139"] if net else []) + (extra or []),
+             "-no-reboot"] + (["-cpu", cpu] if cpu else []) + (["-nic", "user,model=" + (net if isinstance(net, str) else "rtl8139")] if net else [] if extra else ["-nic", "none"]) + (extra or []),
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.sock = socket.socket(socket.AF_UNIX)
         limite = time.time() + 60

@@ -147,7 +147,13 @@ def groupe_protections():
     fresh("pentium3", "mem", r"NX indisponible")
 
     # W^X complet avec NX
-    fresh("max", "mem", r"NX actif")
+    # sans PAE : pagination 32 bits, memes droits en ecriture
+    fresh(vmmod.SANS_PAE, "mem", r"paging : 32 bits.*NX indisponible")
+    fresh(vmmod.SANS_PAE, "nulltest", fault + r"page absente, lecture")
+    fresh(vmmod.SANS_PAE, "protect text", fault + r"protection, écriture")
+    fresh(vmmod.SANS_PAE, "protect rodata", fault + r"protection, écriture")
+    fresh(vmmod.SANS_PAE, "stacktest", r"DOUBLE FAULT")
+    fresh("max", "mem", r"PAE.*NX actif")
     fresh("max", "protect text", fault + r"protection, écriture")
     fresh("max", "protect rodata", fault + r"protection, écriture")
     fresh("max", "protect stack", fault + r"protection, exécution")
@@ -383,13 +389,15 @@ def groupe_processus():
 
 
 def groupe_reseau():
-    vm = boot()                                          # sans carte RTL8139
-    check(vm, "reseau", r"aucune carte réseau")
-    check(vm, "ping 10.0.2.2", r"aucune carte réseau")
-    vm.close()
+    for carte in ("rtl8139", "e1000", "pcnet"):
+        print(f"[carte={carte}]")
+        reseau_carte(carte)
+    reseau_reste()
 
-    vm = boot(net=True)
-    check(vm, "reseau", r"carte\s+: RTL8139, MAC [0-9a-f:]{17}[\s\S]*adresse\s+: 10\.0\.2\.15")
+
+def reseau_carte(carte):
+    vm = boot(net=carte)
+    check(vm, "reseau", rf"carte\s+: {vmmod.CARTES[carte]}, MAC [0-9a-f:]{{17}}[\s\S]*adresse\s+: 10\.0\.2\.15")
     check(vm, "arp", r"cache ARP vide")
     check(vm, "ping 10.0.2.2", r"réponse de 10\.0\.2\.2 : temps=\d+ ms[\s\S]*4 envoyé\(s\), 4 reçu\(s\)", 30)
     check(vm, "arp", r"10\.0\.2\.2\s+[0-9a-f]{2}(:[0-9a-f]{2}){5}")   # l'adresse MAC a ete apprise par ARP
@@ -473,6 +481,13 @@ def groupe_reseau():
     srv.close()
     if os.environ.get("LILOS_TEST_DNS"):                  # depend de la resolution du poste hote
         check(vm, "dns example.com", r"example\.com : \d+\.\d+\.\d+\.\d+", 20)
+    vm.close()
+
+
+def reseau_reste():
+    vm = boot()                                          # sans carte
+    check(vm, "reseau", r"aucune carte réseau")
+    check(vm, "ping 10.0.2.2", r"aucune carte réseau")
     vm.close()
 
     # les utilisateurs normaux ne reconfigurent pas le reseau
