@@ -468,6 +468,38 @@ static void cmd_tcp(int argc, char **argv) {
     kprintf("\n%u octet(s) reçu(s)\n", total);
 }
 
+static const char *http_strerror(int e) {
+    switch (e) {
+    case HTTP_EURL:    return "adresse invalide (http://hôte[:port]/chemin)";
+    case HTTP_EBAD:    return "réponse invalide";
+    case HTTP_ETOOBIG: return "réponse trop longue";
+    case HTTP_EREDIR:  return "redirection refusée";
+    case HTTP_ECUT:    return "réponse incomplète";
+    case HTTP_EDNS:    return "impossible de résoudre l'hôte";
+    default:           return tcp_strerror(e);
+    }
+}
+
+static void cmd_http(int argc, char **argv) {
+    if (argc < 2 || argc > 3) { kputs("usage : http <adresse> [fichier]\n"); return; }
+    uint32_t len, max = argc == 3 ? FS_FILE_MAX : 65536;
+    int status;
+    uint8_t *buf = kmalloc(max);
+    if (!buf) { kputs("mémoire insuffisante\n"); return; }
+    int r = http_get(argv[1], buf, max, &len, &status);
+    if (r == HTTP_ESTATUS) kprintf("http : le serveur répond %d\n", status);
+    else if (r) kprintf("http : %s\n", http_strerror(r));
+    else if (argc == 3) {
+        r = fs_write(argv[2], buf, len, 0, UID());
+        if (r) fs_report(r);
+        else kprintf("%u octet(s) dans %s\n", len, argv[2]);
+    } else {
+        kput_untrusted(buf, len);
+        kprintf("\n%u octet(s) reçu(s)\n", len);
+    }
+    kfree(buf);
+}
+
 static void cmd_ping(int argc, char **argv) {
     uint32_t ip, rtt;
     if (argc != 2) { kputs("usage : ping <adresse ou nom>\n"); return; }
@@ -918,6 +950,7 @@ static const struct command commands[] = {
     { "ping", NULL, "ping <adresse ou nom>", cmd_ping, 0 },
     { "dns", "resoudre", "résout un nom : dns <nom>", cmd_dns, 0 },
     { "tcp", "connecter", "échange avec un serveur : tcp <nom> <port> [texte]", cmd_tcp, 0 },
+    { "http", "telecharger", "télécharge en HTTP : http <adresse> [fichier]", cmd_http, 0 },
     { "arp", NULL, "affiche le cache ARP", cmd_arp, 0 },
     { NULL, NULL, NULL, NULL, 0 }
 };

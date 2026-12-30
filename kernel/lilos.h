@@ -275,6 +275,29 @@ int      net_tcp_send(const void *data, uint32_t len);
 int      net_tcp_recv(uint8_t *out, uint32_t max, uint32_t timeout_ms);
 void     net_tcp_close(void);
 
+/* --- http.c : client HTTP/1.0 --- */
+#define HTTP_EURL    (-20)
+#define HTTP_EBAD    (-21)              /* reponse malformee ou ambigue */
+#define HTTP_ETOOBIG (-22)
+#define HTTP_EREDIR  (-23)
+#define HTTP_ESTATUS (-24)              /* autre etat que 200 */
+#define HTTP_ECUT    (-25)              /* corps incomplet */
+#define HTTP_EDNS    (-26)
+struct http_url { char host[64]; uint16_t port; char path[128]; };
+struct http {
+    int      status, in_body, has_len;
+    uint32_t length, header, n, got, max;
+    uint8_t *body;
+    char     line[512];
+};
+int      http_parse_url(const char *s, struct http_url *u);
+int      http_request(const struct http_url *u, char *out, uint32_t max);
+void     http_begin(struct http *h, uint8_t *body, uint32_t max);
+int      http_feed(struct http *h, const uint8_t *d, uint32_t n);
+int      http_complete(const struct http *h);
+int      http_finish(const struct http *h);
+int      http_get(const char *url, uint8_t *buf, uint32_t max, uint32_t *len, int *status);
+
 /* --- sha512.c, ed25519.c --- */
 struct sha512 { uint64_t h[8]; uint8_t buf[128]; uint32_t n; uint64_t total; };
 void sha512_init(struct sha512 *s);

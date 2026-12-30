@@ -108,7 +108,7 @@ tuer 4                  # arrête le processus 4</code></pre>
 
       <section id="reseau">
         <h2>Réseau</h2>
-        <p>LilOS pilote la carte RTL8139 (celle que QEMU émule avec <code>-nic user,model=rtl8139</code>) et parle ARP, IPv4, ICMP, UDP, DNS et TCP. TCP est un client à une seule connexion, sans TLS : <code>tcp 10.0.2.2 8000 bonjour</code> envoie une ligne et affiche la réponse.</p>
+        <p>LilOS pilote la carte RTL8139 (celle que QEMU émule avec <code>-nic user,model=rtl8139</code>) et parle ARP, IPv4, ICMP, UDP, DNS et TCP. TCP est un client à une seule connexion, sans TLS : <code>tcp 10.0.2.2 8000 bonjour</code> envoie une ligne et affiche la réponse. <code>http http://exemple.com page.txt</code> télécharge une page dans un fichier (4 Ko au plus).</p>
         <pre class="code"><code>reseau            # état de la carte, MAC, adresse
 ping 10.0.2.2     # la passerelle de QEMU
 dns example.com   # résolution de nom
