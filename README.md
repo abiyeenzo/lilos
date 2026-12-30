@@ -1,14 +1,87 @@
 # LilOS
 
-Système d'exploitation x86 32 bits écrit from scratch, en français : bootloader NASM, noyau en C, mode utilisateur, comptes multi-utilisateurs, pile réseau et shell. Il démarre en BIOS (QEMU ou machine réelle en mode legacy).
+[English](#english) | [Français](#français)
 
-[![Build et test](https://github.com/abiyeenzo/lilos/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/abiyeenzo/lilos/actions/workflows/build.yml) [![Dernière version](https://img.shields.io/github/v/release/abiyeenzo/lilos?label=version)](https://github.com/abiyeenzo/lilos/releases/latest) [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+[![Build et test](https://github.com/abiyeenzo/lilos/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/abiyeenzo/lilos/actions/workflows/build.yml) [![Version](https://img.shields.io/github/v/release/abiyeenzo/lilos?label=version)](https://github.com/abiyeenzo/lilos/releases/latest) [![MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-**[Essayer LilOS dans le navigateur](https://abiyeenzo.github.io/lilos/#demo)** | [Documentation](https://abiyeenzo.github.io/lilos/docs.html) | [Télécharger l'ISO](https://abiyeenzo.github.io/lilos/#telecharger) | [Nouveautés](CHANGELOG.md)
+![LilOS session: a program that reads kernel memory is killed, the shell keeps running](.github/demo.gif)
 
-![Session LilOS : un programme qui lit la mémoire du noyau est tué, le shell continue](.github/demo.gif)
+## English
 
-## Fonctions
+A 32-bit x86 operating system written from scratch: NASM bootloader, C kernel, user mode, multi-user accounts, network stack and shell. It boots in BIOS mode, in QEMU or on a real PC. The system speaks French, but most commands also have an English name (`help`, `write`, `cat`, `run`).
+
+**[Try it in your browser](https://abiyeenzo.github.io/lilos/#demo)** | [Download the ISO](https://abiyeenzo.github.io/lilos/#telecharger) | [Documentation (French)](https://abiyeenzo.github.io/lilos/docs.html) | [Changelog (French)](CHANGELOG.md)
+
+### Features
+
+- **Boot**: BIOS boot sector, LBA kernel loading, A20, protected mode. Boots from disk, CD or USB stick.
+- **Kernel**: GDT, IDT, PIC, 100 Hz timer, AZERTY keyboard, VGA text with accents, serial port, checked heap, files with owners and permissions, kept on a dedicated ATA disk.
+- **Memory**: PAE paging, W^X (read-only code, NX data), SMEP, stack guard page, double fault on its own stack, `-fstack-clash-protection`.
+- **User mode**: ring 3 processes in their own address space, system calls through `int 0x80`, validated pointers, Ctrl+C. A process that touches the kernel is killed and the system carries on.
+- **Accounts**: `root` and regular users, salted passwords (iterated SHA-256), growing delay after failed logins, `su`, file permissions.
+- **Network**: RTL8139 driver, ARP, IPv4, ICMP (ping), UDP, DNS and DHCP clients. No TCP or IPv6 yet.
+
+### Build and run
+
+You need `nasm`, `gcc` with 32-bit support (`gcc-multilib`), `binutils`, `qemu-system-i386`, `python3`, and `genisoimage` for the ISO.
+
+```
+make              # builds build/lilos.img
+make iso          # builds build/lilos.iso (CD, virtual machine, USB stick)
+make run          # runs it in QEMU, with an RTL8139 network card
+make run-serial   # no window, output on the terminal
+```
+
+On first boot, LilOS asks for a `root` password, then creates a user account. It needs at least 32 MB of RAM. Without a data disk, accounts and files live in RAM and are lost at shutdown. To keep them, add a blank disk and prepare it once as root:
+
+```
+truncate -s 4M data.img
+qemu-system-i386 -drive format=raw,file=build/lilos.img -drive format=raw,file=data.img -nic user,model=rtl8139
+disk                     # number and size of each disk
+disk preparer 2 oui      # "prepare 2 yes", blank disks only
+```
+
+LilOS never writes to a disk it has not prepared, and refuses to prepare one that already holds data.
+
+### First steps
+
+```
+help                     # list of commands
+write notes.txt hello    # create a file
+cat notes.txt
+chmod notes.txt 60       # read and write for the owner only
+programs                 # built-in user programs
+run bonjour              # runs in ring 3
+run noyau                # tries to read the kernel: the process is killed
+ping 10.0.2.2            # gateway
+dns example.com
+```
+
+### Tests
+
+```
+make test-heap test-lib test-fs test-store test-sha test-ed25519 test-net   # host tests, ASan and UBSan
+make test                 # QEMU: keyboard, accounts, ring 3, network
+make test-attack          # 50 attacks from user mode
+make test-netattack       # hostile packets sent to the VM
+make test-disk            # persistence, power loss, foreign disks left alone
+make test-iso             # boots the ISO as a CD and as a USB stick
+make fuzz-shell SEED=1 ROUNDS=100
+```
+
+QEMU tests press real keys through the monitor and read the serial output. CI runs everything on each push.
+
+### Contributing and security
+
+Issues and pull requests are welcome in English or French: see [CONTRIBUTING.md](CONTRIBUTING.md), the [roadmap](ROADMAP.md) and the [good first issues](https://github.com/abiyeenzo/lilos/labels/good%20first%20issue). Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
+
+## Français
+
+Système d'exploitation x86 32 bits écrit de zéro, en français : bootloader NASM, noyau en C, mode utilisateur, comptes multi-utilisateurs, pile réseau et shell. Il démarre en mode BIOS, dans QEMU ou sur un vrai PC.
+
+**[Essayer dans le navigateur](https://abiyeenzo.github.io/lilos/#demo)** | [Télécharger l'ISO](https://abiyeenzo.github.io/lilos/#telecharger) | [Documentation](https://abiyeenzo.github.io/lilos/docs.html) | [Nouveautés](CHANGELOG.md)
+
+### Fonctions
 
 - **Démarrage** : secteur de boot BIOS, lecture du noyau par LBA, A20, mode protégé.
 - **Noyau** : GDT, IDT, PIC, timer 100 Hz, clavier AZERTY (AltGr compris), VGA avec accents (UTF-8 vers CP437), port série, heap vérifié, fichiers avec propriétaires et droits, conservés sur un disque ATA dédié.
@@ -18,7 +91,7 @@ Système d'exploitation x86 32 bits écrit from scratch, en français : bootload
 - **Réseau** : pilote RTL8139, ARP, IPv4, ICMP (ping), UDP, clients DNS et DHCP. Pas de TCP ni d'IPv6.
 - **Shell** : commandes en français (les noms anglais restent acceptés), historique, saisie accentuée.
 
-## Compiler et lancer
+### Compiler et lancer
 
 Dépendances : `nasm`, `gcc` avec support 32 bits (`gcc-multilib`), `binutils`, `qemu-system-i386`, `python3`, et `genisoimage` pour l'ISO.
 
@@ -44,7 +117,7 @@ LilOS n'écrit jamais sur un disque qu'il n'a pas préparé, et refuse de prépa
 
 Pour le réseau, QEMU doit émuler une RTL8139 : `qemu-system-i386 -drive format=raw,file=build/lilos.img -nic user,model=rtl8139`. Les adresses par défaut sont celles du réseau utilisateur de QEMU (10.0.2.15, passerelle 10.0.2.2, DNS 10.0.2.3).
 
-## Premiers pas
+### Premiers pas
 
 ```
 aide                          # liste des commandes
@@ -60,7 +133,7 @@ dns example.com
 
 Commandes réservées à root : `hexdump`, `memoire`, `creeruser`, `supprimeruser`, `proprietaire`, `redemarrer`, `eteindre`, `proteger`, `panic`, `nulltest`, `stacktest`.
 
-## Organisation
+### Organisation
 
 | Chemin | Rôle |
 | --- | --- |
@@ -71,7 +144,7 @@ Commandes réservées à root : `hexdump`, `memoire`, `creeruser`, `supprimeruse
 
 Mémoire physique : `0x7C00` bootloader, `0x10000` noyau, `0x90000` sommet de la pile, `0x100000` à `0x1000000` heap, `0x1000000` à `0x2000000` pages des processus. Les processus voient `0x40000000` à `0x40100000`.
 
-## Tests
+### Tests
 
 ```
 make test-heap test-lib test-fs test-store test-sha test-ed25519 test-net   # tests hôte avec ASan et UBSan
@@ -85,10 +158,10 @@ make fuzz-shell SEED=1 ROUNDS=100                   # touches aléatoires dans l
 
 Les tests QEMU tapent de vraies touches AZERTY via le moniteur et lisent la sortie série. Le fuzzer réseau envoie des trames valides, mutées et aléatoires à la pile. `python3 tests/qemu_test.py build/lilos.img comptes` ne lance qu'un groupe (`base`, `protections`, `comptes`, `reseau`). La CI lance tout à chaque push.
 
-## Sécurité
+### Sécurité
 
 Voir [SECURITY.md](SECURITY.md) pour le modèle de menace, ce qui est protégé et ce qui ne l'est pas.
 
-## Licence
+## Licence / License
 
-MIT
+[MIT](LICENSE)
