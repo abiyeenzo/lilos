@@ -33,6 +33,12 @@ done
 # Clé USB : le BIOS lit le secteur 0, laissé libre par ISO 9660. On y met le
 # secteur de démarrage du disque, qui va chercher le noyau à sa place dans l'ISO.
 u32() { od -An -tu4 -j "$1" -N 4 "$tmp/lilos.iso" | tr -d ' '; }
+
+# genisoimage peut dater l'entrée « .. » de la racine de l'heure courante : on
+# reprend la date de l'entrée « . »
+racine=$(( $(u32 $(( 16 * 2048 + 158 ))) * 2048 ))
+dd if="$tmp/lilos.iso" of="$tmp/date" bs=1 skip=$(( racine + 18 )) count=7 status=none
+dd if="$tmp/date" of="$tmp/lilos.iso" bs=1 seek=$(( racine + 52 )) conv=notrunc status=none
 catalogue="$(u32 $(( 17 * 2048 + 71 )))"
 fichier="$(u32 $(( catalogue * 2048 + 40 )))"
 nasm -f bin -DKERNEL_LBA=$(( (fichier + 1) * 4 )) -DKERNEL_SECTORS=$(( (size + 511) / 512 )) "$asm" -o "$tmp/usb.bin"
