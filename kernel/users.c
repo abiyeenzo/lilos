@@ -46,9 +46,18 @@ static int ct_equal(const uint8_t *a, const uint8_t *b, int n) {
     return d == 0;
 }
 
-/* RDRAND si le processeur l'a, melange au compteur de cycles, aux ticks et au
- * PIT. Sans RDRAND l'entropie reste limitee : assez pour des sels distincts et
- * des adresses difficiles a deviner, pas pour de la cryptographie forte. */
+/* Reserve d'alea : l'instant exact de chaque touche et de chaque trame recue y
+ * est melange, et chaque tirage la fait avancer. RDRAND s'y ajoute s'il existe. */
+static uint8_t pool[32];
+static volatile uint32_t stirred[16], stir_count;
+
+/* Appele depuis les interruptions : pas de hachage ici. */
+void random_stir(uint32_t v) {
+    uint32_t lo, hi, i = stir_count++ % 16;
+    __asm__ volatile ("rdtsc" : "=a"(lo), "=d"(hi));
+    stirred[i] = (stirred[i] << 7 | stirred[i] >> 25) ^ lo ^ (v << 24);
+}
+
 static uint32_t hw_random(void) {
     static int have = -1;
     uint32_t r[4], v = 0;
@@ -71,8 +80,18 @@ void random_bytes(uint8_t *out, int n) {
         __asm__ volatile ("rdtsc" : "=a"(lo), "=d"(hi));
         uint32_t seed[9] = { lo, hi, timer_ticks(), ++counter, (uint32_t)inb(0x40),
                              hw_random(), hw_random(), hw_random(), hw_random() };
-        uint8_t h[32];
-        sha256(seed, sizeof(seed), h);
+        uint8_t h[32], in[33];
+        struct sha256 s;
+        sha256_init(&s);
+        sha256_update(&s, pool, 32);
+        sha256_update(&s, (const void *)stirred, sizeof(stirred));
+        sha256_update(&s, seed, sizeof(seed));
+        sha256_final(&s, in + 1);
+        in[0] = 1;                                  /* la reserve et la sortie ne se deduisent pas l'une de l'autre */
+        sha256(in, 33, pool);
+        in[0] = 2;
+        sha256(in, 33, h);
+        memset(in, 0, sizeof(in));
         for (int j = 0; j < 32 && i + j < n; j++) out[i + j] = h[j];
     }
 }

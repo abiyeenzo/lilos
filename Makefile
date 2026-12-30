@@ -25,7 +25,7 @@ OBJS  := $(BUILD)/entry.o $(patsubst kernel/%.c,$(BUILD)/%.o,$(C_SRC)) $(USER_OB
 QEMU      := qemu-system-i386
 QEMU_DISK := -drive format=raw,file=$(BUILD)/lilos.img -nic user,model=rtl8139
 
-.PHONY: all iso test-iso test-repro test-editor run run-serial test-heap test-lib test-fs test-store test-disk test-update test-maj test-sha test-ed25519 test-net test-attack test-netattack fuzz-shell test clean
+.PHONY: all iso test-iso test-repro test-editor run run-serial test-heap test-lib test-fs test-store test-disk test-update test-maj test-sha test-ed25519 test-net test-tls test-attack test-netattack fuzz-shell test clean
 
 all: $(BUILD)/lilos.img
 
@@ -151,6 +151,9 @@ test-net: | $(BUILD)
 	$(BUILD)/tcp_fuzz
 	gcc -O1 -g -w -Ikernel -fsanitize=address,undefined tests/http_fuzz.c kernel/http.c kernel/string.c -o $(BUILD)/http_fuzz
 	$(BUILD)/http_fuzz
+
+test-tls:
+	python3 tests/tls_test.py
 
 test-attack: all
 	python3 tests/attack_test.py $(BUILD)/lilos.img

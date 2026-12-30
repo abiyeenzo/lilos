@@ -429,9 +429,9 @@ def groupe_reseau():
         check(vm, f"http {base}/absent", r"http : le serveur répond 404", 20)
         web.shutdown()
         web.server_close()
-    check(vm, "http https://exemple.test/", r"http : adresse invalide")
+    check(vm, "http ftp://exemple.test/", r"http : adresse invalide")
 
-    hostiles = [(b"HTTP/1.0 302 x\r\nLocation: http://autre/\r\n\r\n", "redirection refusée"),
+    hostiles = [(b"HTTP/1.0 302 x\r\nLocation: file:///x\r\n\r\n", "redirection refusée"),
                 (b"HTTP/1.0 200 OK\r\nContent-Length: 50\r\n\r\ncourt", "réponse incomplète"),
                 (b"HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\ntrop long", "réponse invalide"),
                 (b"HTTP/1.0 200 OK\r\n" + b"A: b\r\n" * 5000, "réponse invalide|connexion coupée")]

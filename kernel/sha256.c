@@ -33,28 +33,45 @@ static void block(uint32_t h[8], const uint8_t *p) {
     h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
 }
 
-void sha256(const void *data, uint32_t len, uint8_t out[32]) {
-    uint32_t h[8] = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-                      0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
+void sha256_init(struct sha256 *s) {
+    static const uint32_t h[8] = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+                                   0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
+    memcpy(s->h, h, sizeof(h));
+    s->n = 0;
+    s->total = 0;
+}
+
+void sha256_update(struct sha256 *s, const void *data, uint32_t len) {
     const uint8_t *p = data;
-    uint32_t left = len;
-    while (left >= 64) { block(h, p); p += 64; left -= 64; }
-
-    uint8_t tail[128];
-    memset(tail, 0, sizeof(tail));
-    memcpy(tail, p, left);
-    tail[left] = 0x80;
-    uint32_t total = left < 56 ? 64 : 128;
-    uint32_t bits_hi = len >> 29, bits_lo = len << 3;
-    tail[total - 8] = (uint8_t)(bits_hi >> 24); tail[total - 7] = (uint8_t)(bits_hi >> 16);
-    tail[total - 6] = (uint8_t)(bits_hi >> 8);  tail[total - 5] = (uint8_t)bits_hi;
-    tail[total - 4] = (uint8_t)(bits_lo >> 24); tail[total - 3] = (uint8_t)(bits_lo >> 16);
-    tail[total - 2] = (uint8_t)(bits_lo >> 8);  tail[total - 1] = (uint8_t)bits_lo;
-    block(h, tail);
-    if (total == 128) block(h, tail + 64);
-
-    for (int i = 0; i < 8; i++) {
-        out[4*i] = (uint8_t)(h[i] >> 24); out[4*i+1] = (uint8_t)(h[i] >> 16);
-        out[4*i+2] = (uint8_t)(h[i] >> 8); out[4*i+3] = (uint8_t)h[i];
+    s->total += len;
+    while (len) {
+        if (!s->n && len >= 64) { block(s->h, p); p += 64; len -= 64; continue; }
+        uint32_t c = 64 - s->n < len ? 64 - s->n : len;
+        memcpy(s->buf + s->n, p, c);
+        s->n += c;
+        p += c;
+        len -= c;
+        if (s->n == 64) { block(s->h, s->buf); s->n = 0; }
     }
+}
+
+void sha256_final(struct sha256 *s, uint8_t out[32]) {
+    uint64_t bits = s->total << 3;
+    s->buf[s->n++] = 0x80;
+    if (s->n > 56) {
+        memset(s->buf + s->n, 0, 64 - s->n);
+        block(s->h, s->buf);
+        s->n = 0;
+    }
+    memset(s->buf + s->n, 0, 56 - s->n);
+    for (int i = 0; i < 8; i++) s->buf[56 + i] = (uint8_t)(bits >> (56 - 8 * i));
+    block(s->h, s->buf);
+    for (int i = 0; i < 32; i++) out[i] = (uint8_t)(s->h[i / 4] >> (24 - 8 * (i % 4)));
+}
+
+void sha256(const void *data, uint32_t len, uint8_t out[32]) {
+    struct sha256 s;
+    sha256_init(&s);
+    sha256_update(&s, data, len);
+    sha256_final(&s, out);
 }

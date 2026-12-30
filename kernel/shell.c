@@ -470,12 +470,20 @@ static void cmd_tcp(int argc, char **argv) {
 
 static const char *http_strerror(int e) {
     switch (e) {
-    case HTTP_EURL:    return "adresse invalide (http://hôte[:port]/chemin)";
+    case HTTP_EURL:    return "adresse invalide (http[s]://hôte[:port]/chemin)";
     case HTTP_EBAD:    return "réponse invalide";
     case HTTP_ETOOBIG: return "réponse trop longue";
     case HTTP_EREDIR:  return "redirection refusée";
     case HTTP_ECUT:    return "réponse incomplète";
     case HTTP_EDNS:    return "impossible de résoudre l'hôte";
+    case TLS_EPROTO:   return "échange TLS invalide";
+    case TLS_EALERT:   return "le serveur refuse la connexion chiffrée";
+    case TLS_ECERT:    return "certificat refusé";
+    case TLS_ENAME:    return "ce certificat est celui d'un autre serveur";
+    case TLS_EDATE:    return "certificat périmé ou pas encore valable (vérifiez la date)";
+    case TLS_EMAC:     return "données modifiées en route";
+    case TLS_ECUT:     return "connexion chiffrée coupée";
+    case TLS_ENOMEM:   return "mémoire insuffisante";
     default:           return tcp_strerror(e);
     }
 }
@@ -516,9 +524,11 @@ static int fetch(const char *base, const char *file, uint8_t *buf, uint32_t max,
     return !r;
 }
 
+#define OFFICIAL "https://github.com/abiyeenzo/lilos/releases/latest/download"
+
 static void cmd_update(int argc, char **argv) {
     int slot, armed;
-    if (argc > 2) { kputs("usage : miseajour [adresse du dossier]\n"); return; }
+    if (argc > 2) { kputs("usage : miseajour [officielle | adresse du dossier]\n"); return; }
     int r = update_status(&slot, &armed);
     if (r < 0) { kprintf("miseajour : %s\n", update_strerror(r)); return; }
     if (argc == 1) {
@@ -527,12 +537,13 @@ static void cmd_update(int argc, char **argv) {
         return;
     }
 
+    const char *from = strcmp(argv[1], "officielle") ? argv[1] : OFFICIAL;
     char text[256];
     uint8_t sig[65];
     uint32_t len, slen;
     struct manifest m;
-    if (!fetch(argv[1], "lilos.maj", (uint8_t *)text, sizeof(text) - 1, &len) ||
-        !fetch(argv[1], "lilos.maj.sig", sig, sizeof(sig), &slen)) return;
+    if (!fetch(from, "lilos.maj", (uint8_t *)text, sizeof(text) - 1, &len) ||
+        !fetch(from, "lilos.maj.sig", sig, sizeof(sig), &slen)) return;
     text[len] = 0;
     r = slen == 64 ? update_check(text, len, sig, &m) : UPDATE_ESIG;
     if (r) { kprintf("miseajour : %s\n", update_strerror(r)); return; }
@@ -540,7 +551,7 @@ static void cmd_update(int argc, char **argv) {
     kprintf("version %s, %u Ko\n", m.version, m.size / 1024);
     uint8_t *image = kmalloc((m.size + 511) & ~511u);
     if (!image) { kputs("mémoire insuffisante\n"); return; }
-    if (fetch(argv[1], "lilos.kernel", image, m.size, &len)) {
+    if (fetch(from, "lilos.kernel", image, m.size, &len)) {
         r = update_install(image, len, &m);
         if (r) kprintf("miseajour : %s\n", update_strerror(r));
         else kprintf("version %s installée, tapez redemarrer pour l'essayer\n", m.version);
@@ -963,7 +974,7 @@ static const struct command commands[] = {
     { "memtest", NULL, "teste l'allocateur mémoire", cmd_memtest, 0 },
     { "historique", "history", "dernières commandes", cmd_history, 0 },
     { "disque", "disk", "disques et données conservées : disque [preparer <numéro> oui]", cmd_disk, 0 },
-    { "miseajour", "update", "met à jour le noyau : miseajour [adresse du dossier]", cmd_update, 1 },
+    { "miseajour", "update", "met à jour le noyau : miseajour [officielle | adresse]", cmd_update, 1 },
     { "redemarrer", "reboot", "redémarre la machine", cmd_reboot, 1 },
     { "eteindre", "halt", "éteint (QEMU) ou arrête le processeur", cmd_halt, 1 },
     { "panic", NULL, "provoque un kernel panic", cmd_panic, 1 },
@@ -999,7 +1010,7 @@ static const struct command commands[] = {
     { "ping", NULL, "ping <adresse ou nom>", cmd_ping, 0 },
     { "dns", "resoudre", "résout un nom : dns <nom>", cmd_dns, 0 },
     { "tcp", "connecter", "échange avec un serveur : tcp <nom> <port> [texte]", cmd_tcp, 0 },
-    { "http", "telecharger", "télécharge en HTTP : http <adresse> [fichier]", cmd_http, 0 },
+    { "http", "telecharger", "télécharge en HTTP ou HTTPS : http <adresse> [fichier]", cmd_http, 0 },
     { "arp", NULL, "affiche le cache ARP", cmd_arp, 0 },
     { NULL, NULL, NULL, NULL, 0 }
 };

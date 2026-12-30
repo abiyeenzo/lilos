@@ -70,7 +70,7 @@ jobs:
       - name: Compilation et tests rapides
         run: |
           make all iso
-          make test-heap test-lib test-fs test-editor test-store test-update test-sha test-ed25519 test-net
+          make test-heap test-lib test-fs test-editor test-store test-update test-sha test-ed25519 test-net test-tls
 
       - name: Signature
         env:

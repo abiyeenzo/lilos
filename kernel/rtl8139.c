@@ -126,6 +126,7 @@ void net_poll(void) {
         memcpy(frame, queue[qtail].data, len);
         qtail = (qtail + 1) % QUEUE;
         __asm__ volatile ("push %0; popf" : : "r"(flags) : "memory", "cc");
+        random_stir(len);
         net_rx(frame, len);
     }
 }
