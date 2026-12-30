@@ -5,6 +5,7 @@
  *   rejoue <trace> <hote> <date> <part> <parts>   un octet abime a chaque position
  *   mutations <graine> <cert.der>...                          */
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -124,7 +125,7 @@ int main(int c, char **v) {
         if (connect(sock, (void *)&a, sizeof(a))) FAIL("connexion");
         struct timeval d = { 15 };
         setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &d, sizeof(d));
-        if (c > 7) trace = fopen(v[7], "wb");
+        if (c > 7) trace = fdopen(open(v[7], O_WRONLY | O_CREAT | O_TRUNC, 0600), "wb");
         int r = parcours(v[4], strtoull(v[5], 0, 10), v[6], stdout, &total);
         if (trace) fclose(trace);
         fprintf(stderr, "%d\n", r);

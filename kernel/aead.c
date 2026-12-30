@@ -44,7 +44,7 @@ static void chacha_xor(const uint8_t key[32], const uint8_t nonce[12], uint8_t *
 struct poly { uint32_t r[5], h[5], pad[4]; };
 
 static void poly_init(struct poly *p, const uint8_t k[32]) {
-    memset(p, 0, sizeof(*p));
+    wipe(p, sizeof(*p));
     p->r[0] = rd32(k) & 0x3ffffff;
     p->r[1] = (rd32(k + 3) >> 2) & 0x3ffff03;
     p->r[2] = (rd32(k + 6) >> 4) & 0x3ffc0ff;

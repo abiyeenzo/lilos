@@ -332,5 +332,5 @@ void x25519(uint8_t out[32], const uint8_t scalar[32], const uint8_t point[32]) 
     inv25519(c, c);
     M(a, a, c);
     pack25519(out, a);
-    memset(z, 0, sizeof(z));
+    wipe(z, sizeof(z));
 }

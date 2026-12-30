@@ -328,13 +328,13 @@ static int handshake(struct tls *t, const char *host, uint64_t now) {
     if (!boundary(t)) return TLS_EPROTO;
     sha256_update(&t->log, raw.p, raw.n);
     x25519(shared, priv, peer);
-    memset(priv, 0, 32);
+    wipe(priv, 32);
     if (!memcmp(shared, zero, 32)) return TLS_EPROTO;           /* point d'ordre faible */
 
     hmac_sha256(zero, 32, zero, 32, s);
     hkdf_label(s, "derived", empty, 32, s, 32);
     hmac_sha256(s, 32, shared, 32, s);
-    memset(shared, 0, 32);
+    wipe(shared, 32);
     log_hash(t, h);
     hkdf_label(s, "c hs traffic", h, 32, cli, 32);
     hkdf_label(s, "s hs traffic", h, 32, srv, 32);
@@ -376,9 +376,9 @@ static int handshake(struct tls *t, const char *host, uint64_t now) {
     hkdf_label(s, "s ap traffic", h, 32, srv, 32);
     set_keys(&t->rx, srv);
     set_keys(&t->tx, cli);
-    memset(s, 0, 32);
-    memset(cli, 0, 32);
-    memset(srv, 0, 32);
+    wipe(s, 32);
+    wipe(cli, 32);
+    wipe(srv, 32);
     t->open = 1;
     return 0;
 }
@@ -445,6 +445,6 @@ int tls_read(struct tls *t, uint8_t *out, uint32_t max) {
 void tls_close(struct tls *t) {
     static const uint8_t bye[2] = { 1, 0 };
     if (t->open) send_record(t, R_ALERT, bye, 2);
-    memset(&t->rx, 0, sizeof(t->rx));
-    memset(&t->tx, 0, sizeof(t->tx));
+    wipe(&t->rx, sizeof(t->rx));
+    wipe(&t->tx, sizeof(t->tx));
 }

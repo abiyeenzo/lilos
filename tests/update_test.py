@@ -107,12 +107,13 @@ class Muet(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        if self.path.startswith("/saut/"):                # comme GitHub : ailleurs, avec une longue adresse
-            return self.saut(f"{SUR}bon/{self.path[6:]}?sig=" + "a" * 900)
-        if self.path.startswith("/clair/"):
-            return self.saut(f"{URL}bon/{self.path[7:]}")
-        if self.path.startswith("/boucle/"):
-            return self.saut(self.path)
+        for nom in ("lilos.maj", "lilos.maj.sig", "lilos.kernel"):
+            if self.path == f"/saut/{nom}":               # comme GitHub : ailleurs, avec une longue adresse
+                return self.saut(f"{SUR}bon/{nom}?sig=" + "a" * 900)
+            if self.path == f"/clair/{nom}":
+                return self.saut(f"{URL}bon/{nom}")
+            if self.path == f"/boucle/{nom}":
+                return self.saut(f"/boucle/{nom}")
         if self.path != "/coupe/lilos.kernel":
             return super().do_GET()
         self.send_response(200)                           # connexion coupee au milieu du noyau
@@ -129,6 +130,7 @@ URL = f"http://10.0.2.2:{srv.server_port}/"
 def https(nom):
     s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Muet, directory=f"{T}/www"))
     c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    c.minimum_version = ssl.TLSVersion.TLSv1_3
     c.load_cert_chain(f"{T}/{nom}.crt", f"{T}/{nom}.key")
     s.socket = c.wrap_socket(s.socket, server_side=True, do_handshake_on_connect=False)
     threading.Thread(target=s.serve_forever, daemon=True).start()

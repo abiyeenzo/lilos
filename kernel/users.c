@@ -37,7 +37,7 @@ static void derive(const uint8_t salt[16], const char *pw, uint8_t out[32]) {
         memcpy(buf + 48, pw, pl);
         sha256(buf, 48 + pl, out);
     }
-    memset(buf, 0, sizeof(buf));
+    wipe(buf, sizeof(buf));
 }
 
 static int ct_equal(const uint8_t *a, const uint8_t *b, int n) {
@@ -91,7 +91,7 @@ void random_bytes(uint8_t *out, int n) {
         sha256(in, 33, pool);
         in[0] = 2;
         sha256(in, 33, h);
-        memset(in, 0, sizeof(in));
+        wipe(in, sizeof(in));
         for (int j = 0; j < 32 && i + j < n; j++) out[i + j] = h[j];
     }
 }
@@ -222,7 +222,7 @@ int users_import(const uint8_t *in, uint32_t len, int apply) {
     memcpy(&n, in + 4, 4);
     if (n > MAX_USERS || len != 8 + n * REC_USER || next < 1000) return 0;
 
-    memset(t, 0, sizeof(t));
+    wipe(t, sizeof(t));
     for (uint32_t i = 0; i < n; i++) {
         const uint8_t *p = in + 8 + i * REC_USER;
         memcpy(&t[i].uid, p, 4);
@@ -242,7 +242,7 @@ int users_import(const uint8_t *in, uint32_t len, int apply) {
         memcpy(users, t, sizeof(users));
         next_uid = next;
     }
-    memset(t, 0, sizeof(t));
+    wipe(t, sizeof(t));
     return 1;
 }
 
@@ -286,16 +286,16 @@ int ask_new_password(char *pw, int max) {
     kputs("Nouveau mot de passe (6 caractères minimum) : ");
     read_secret(pw, max);
     if (!users_valid_password(pw)) {
-        memset(pw, 0, (size_t)max);
+        wipe(pw, (size_t)max);
         kputs("Mot de passe trop court ou trop long.\n");
         return -1;
     }
     kputs("Confirmez le mot de passe : ");
     read_secret(again, sizeof(again));
     int same = !strcmp(pw, again);
-    memset(again, 0, sizeof(again));
+    wipe(again, sizeof(again));
     if (!same) {
-        memset(pw, 0, (size_t)max);
+        wipe(pw, (size_t)max);
         kputs("Les mots de passe ne correspondent pas.\n");
         return -1;
     }
@@ -326,7 +326,7 @@ static void first_boot(void) {
         if (users_add(name, pw, 0) >= 0) break;
         kputs("Impossible de créer ce compte.\n");
     }
-    memset(pw, 0, sizeof(pw));
+    wipe(pw, sizeof(pw));
     kputc('\n');
 }
 
@@ -344,7 +344,7 @@ uint32_t users_login(void) {
         read_secret(pw, sizeof(pw));
         uint32_t uid;
         int ok = users_check(name, pw, &uid);
-        memset(pw, 0, sizeof(pw));
+        wipe(pw, sizeof(pw));
         if (ok) {
             kputc('\n');
             return uid;
