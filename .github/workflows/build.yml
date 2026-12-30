@@ -17,7 +17,7 @@ jobs:
       - name: Dépendances
         run: |
           sudo apt-get update
-          sudo apt-get install -y nasm gcc-multilib
+          sudo apt-get install -y nasm gcc-multilib genisoimage
 
       - name: La documentation du site est à jour
         run: |
@@ -27,8 +27,8 @@ jobs:
       - name: Allocateur, fonctions de base, fichiers, crypto, réseau
         run: make -k -j4 test-heap test-lib test-fs test-store test-sha test-ed25519 test-net
 
-      - name: Compilation
-        run: make
+      - name: Construction reproductible
+        run: make test-repro
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         continue-on-error: true

@@ -766,8 +766,13 @@ static void cmd_protect(int argc, char **argv) {
             run_code_at(data_probe);
         }
         kputs("exécution réussie (pas de protection NX)\n");
+    } else if (!strcmp(what, "canari")) {
+        volatile char buf[16];
+        volatile int n = 32;
+        kputs("débordement d'un tampon...\n");
+        for (int i = 0; i < n; i++) ((volatile char *)buf)[i] = 'A';
     } else {
-        kputs("usage : proteger <text|rodata|stack|heap|data>\n");
+        kputs("usage : proteger <text|rodata|stack|heap|data|canari>\n");
     }
 }
 
@@ -789,7 +794,7 @@ static const struct command commands[] = {
     { "redemarrer", "reboot", "redémarre la machine", cmd_reboot, 1 },
     { "eteindre", "halt", "éteint (QEMU) ou arrête le processeur", cmd_halt, 1 },
     { "panic", NULL, "provoque un kernel panic", cmd_panic, 1 },
-    { "proteger", "protect", "teste W^X : proteger <text|rodata|stack|heap|data>", cmd_protect, 1 },
+    { "proteger", "protect", "teste les protections : proteger <text|rodata|stack|heap|data|canari>", cmd_protect, 1 },
     { "ls", "lister", "liste les fichiers", cmd_ls, 0 },
     { "ecrire", "write", "écrit un fichier : ecrire <fichier> [texte]", cmd_write, 0 },
     { "ajouter", "append", "ajoute une ligne : ajouter <fichier> <texte>", cmd_append, 0 },

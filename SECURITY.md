@@ -18,6 +18,8 @@ LilOS est un système d'exploitation pédagogique. Il n'a pas été audité et n
 - **Terminal** : les textes des fichiers et des programmes sont filtrés avant affichage (caractères de contrôle C0 et C1).
 - **Heap** : en-têtes avec magic, pointeurs et double libération détectés.
 - **Comptes** : mots de passe salés et hachés par SHA-256 itéré, comparaison en temps constant, même travail pour un compte inconnu, temporisation après un échec, saisie sans écho.
+- **Pile** : canaris aléatoires dans le noyau (`-fstack-protector-strong`), page de garde, et pile des programmes à une adresse différente à chaque lancement.
+- **Construction** : deux compilations du même commit avec les mêmes outils donnent la même image et le même ISO, octet pour octet (`make test-repro`).
 - **Disque** : LilOS n'écrit que sur un disque portant sa signature, posée uniquement sur un disque vierge et par root. Le contenu relu est vérifié avant usage (empreinte, bornes, noms, un seul root).
 - **Droits** : propriétaire et droits de lecture et d'écriture sur chaque fichier, appliqués aussi aux appels système. Les commandes qui exposent ou modifient le noyau sont réservées à root. Un utilisateur ne peut pas dépasser 12 fichiers sur 32, et 8 places restent à root.
 - **Pilote réseau** : le DMA de réception ne peut pas sortir de son tampon (anneau sans WRAP, les trames coupées en fin d'anneau sont recollées par le pilote). Les trames invalides ou surdimensionnées sont sautées, sans réinitialiser la carte.
@@ -34,7 +36,7 @@ LilOS est un système d'exploitation pédagogique. Il n'a pas été audité et n
 ## Limites connues
 
 - Le disque de données n'est pas chiffré : qui a le disque peut lire les fichiers et tenter de deviner les mots de passe à partir de leurs empreintes.
-- Pas d'ASLR, pas de canaris de pile, un seul processus à la fois, pas d'ordonnanceur.
+- L'aléa des adresses ne couvre que la pile des programmes : leur code et le noyau sont à des adresses fixes. Les programmes utilisateur n'ont pas de canari. Un seul processus à la fois, pas d'ordonnanceur.
 - L'entropie (sels, identifiants DNS) vient du compteur de cycles et des ticks : suffisante pour des valeurs distinctes, pas pour de la cryptographie forte.
 - L'ARP n'authentifie pas : un attaquant sur le même réseau local peut répondre à une requête légitime avant la bonne machine.
 - DNS en clair, sans DNSSEC. Pas de TCP, donc pas de TLS.

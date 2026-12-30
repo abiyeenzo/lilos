@@ -150,6 +150,7 @@ def groupe_protections():
     fresh("max", "protect heap", fault + r"protection, exécution")
     fresh("max", "protect data", fault + r"protection, exécution")
     fresh("max", "stacktest", r"DOUBLE FAULT")
+    fresh("max", "protect canari", r"PANIC : débordement de tampon")
 
 
 def groupe_comptes():
@@ -175,7 +176,13 @@ def groupe_comptes():
     # programmes en mode utilisateur
     check(vm, "programmes", r"bonjour[\s\S]*saisie")
     check(vm, "lancer bonjour", r"Bonjour depuis le mode utilisateur \(ring 3\) !")
-    check(vm, "lancer moi un deux", r"uid=1000 pid=\d+ arguments=2 \[un\] \[deux\]")
+    check(vm, "lancer moi un deux", r"uid=1000 pid=\d+ pile=\d+ arguments=2 \[un\] \[deux\]")
+    for _ in range(3):
+        check(vm, "lancer moi", r"pile=\d+ arguments=0")
+    piles = set(re.findall(r"pile=(\d+)", vm.text()))
+    print(("ok     " if len(piles) >= 3 else "ECHEC  ") + f"adresse de pile aleatoire : {sorted(piles)}")
+    if len(piles) < 3:
+        failures.append("pile aleatoire")
     check(vm, "lancer lire prive.txt", r"contenu secret")           # son propre fichier
     check(vm, "lancer noter note.txt bonjour", r"écrit")
     check(vm, "afficher note.txt", r"bonjour")
