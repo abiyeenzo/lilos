@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://abiyeenzo.github.io/lilos/sitemap.xml

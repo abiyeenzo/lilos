@@ -79,7 +79,7 @@ h3 { font-size: 22px; line-height: 28px; }
 
 .etape { position: relative; min-height: calc(100vh - var(--tete)); min-height: calc(100svh - var(--tete)); padding: 40px 24px 80px; display: flex; align-items: center; pointer-events: none; }
 .etape + .etape { min-height: 130vh; }
-.etape > div { width: 100%; max-width: 500px; margin-left: max(0px, calc((100vw - 1160px) / 2)); }
+.etape > div { width: 100%; max-width: min(500px, 46vw); margin-left: max(0px, calc((100vw - 1160px) / 2)); }
 .etape a, .etape button { pointer-events: auto; }
 .etape p { font-size: 18px; }
 .etape h1, .etape h2 { margin-bottom: 20px; }
@@ -177,15 +177,53 @@ footer a { color: var(--blanc); }
 .skip { position: absolute; left: -999px; top: 8px; background: var(--jaune); color: var(--noir); padding: 8px 12px; z-index: 20; }
 .skip:focus { left: 10px; }
 
+.questions { margin-top: 36px; }
+.questions dt { font: 22px/28px var(--pixel); margin-bottom: 8px; }
+.questions dd { margin: 0; }
+.saisie { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; background: var(--bleu); color: var(--blanc); }
+.saisie[hidden] { display: none; }
+.saisie input { flex: 1 1 180px; min-width: 0; min-height: 44px; padding: 8px 12px; border: 0; background: var(--blanc); color: var(--noir); font: 17px ui-monospace, Consolas, monospace; }
+.saisie .btn { color: var(--blanc); min-height: 44px; }
+
+@media (max-width: 1100px) {
+  h1 { font-size: 33px; line-height: 38px; }
+  .etape h2 { font-size: 22px; line-height: 28px; }
+  .scene-infos { width: 300px; }
+}
+@media (max-height: 600px) and (min-aspect-ratio: 5/4) {
+  .etape { padding-top: 16px; padding-bottom: 44px; }
+  .etape p { font-size: 16px; }
+  .etape h1, .etape h2 { margin-bottom: 12px; }
+  .etape h1 { font-size: 22px; line-height: 28px; }
+  .cta { margin-top: 16px; }
+  .scene-infos { bottom: 8px; font-size: 14px; }
+  .scene-pause { left: auto; right: 24px; top: 4px; bottom: auto; }
+}
+@media (pointer: coarse) {
+  .btn, .scene-pause { min-height: 44px; }
+  .toc a, footer li a { display: inline-block; padding-block: 8px; }
+}
+@media (min-width: 1700px) {
+  .etape > div { max-width: 600px; }
+  .etape p { font-size: 20px; }
+  .etape h1 { font-size: 55px; line-height: 62px; }
+}
 @media (max-width: 860px) {
-  :root { --tete: 88px; }
+  :root { --tete: 96px; }
   h1 { font-size: 33px; line-height: 38px; }
   h2 { font-size: 22px; line-height: 28px; }
   h2 + .sub { margin-bottom: 28px; }
   .wrap { padding: 0 18px; }
   .site-header .wrap { flex-wrap: wrap; gap: 0 16px; padding-top: 8px; padding-bottom: 6px; }
   .nav { margin: 0 -8px; flex-wrap: nowrap; overflow-x: auto; width: calc(100% + 16px); }
-  .nav a { padding: 5px 8px; white-space: nowrap; }
+  .nav a { padding: 9px 8px; white-space: nowrap; }
+  .bande { padding: 60px 0; }
+  .bande.grise + .bande:not(.grise) { padding-top: 60px; }
+  .faits, .telecharger, .doc { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .toc { position: static; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (max-width: 860px) and (max-aspect-ratio: 5/4) {
   .etape { align-items: flex-end; padding: 300px 18px 56px; }
   .etape > div { max-width: none; margin: 0; }
   .etape + .etape > div { background: var(--bleu); padding: 18px 0 0; }
@@ -193,9 +231,9 @@ footer a { color: var(--blanc); }
   .scene-infos { top: 12px; bottom: auto; right: 18px; left: 130px; width: auto; min-height: 0; justify-content: flex-start; }
   .scene-infos .symboles { display: none; }
   .scene-pause { left: 18px; top: 10px; bottom: auto; width: 90px; text-align: left; }
-  .bande { padding: 60px 0; }
-  .bande.grise + .bande:not(.grise) { padding-top: 60px; }
-  .faits, .telecharger, .doc { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  .toc { position: static; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (max-width: 720px) {
+  /* 80 colonnes de texte VGA tiennent dans la largeur */
+  #screen_container { padding: 4px; }
+  #screen_container > div { font-size: calc((100vw - 44px) / 48.5) !important; line-height: 1.15 !important; }
+}

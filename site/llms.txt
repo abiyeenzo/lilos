@@ -1,0 +1,44 @@
+# LilOS
+
+> Système d'exploitation x86 32 bits libre (MIT), écrit de zéro en C et en assembleur par Abiye Enzo, avec un shell et une documentation en français. Ce n'est pas une distribution Linux.
+
+Il démarre en BIOS, dans QEMU ou sur un PC, avec au moins 32 Mo de RAM. Il a un mode utilisateur isolé (ring 3), des comptes, des droits sur les fichiers, un réseau (RTL8139, ARP, IPv4, ICMP, UDP, DNS, DHCP) et vérifie des signatures Ed25519. Les fichiers vivent en RAM. Il n'a ni TCP, ni interface graphique, ni UEFI.
+
+## Pages
+
+- [Accueil et démo dans le navigateur](https://abiyeenzo.github.io/lilos/)
+- [Documentation](https://abiyeenzo.github.io/lilos/docs.html) : commandes, comptes, programmes, réseau, architecture, sécurité
+
+## Projet
+
+- [Code source](https://github.com/abiyeenzo/lilos)
+- [Versions signées](https://github.com/abiyeenzo/lilos/releases)
+- [Politique de sécurité](https://github.com/abiyeenzo/lilos/blob/main/SECURITY.md)
+- [Feuille de route](https://github.com/abiyeenzo/lilos/blob/main/ROADMAP.md)
+- [Guide de contribution](https://github.com/abiyeenzo/lilos/blob/main/CONTRIBUTING.md)
+
+## Questions fréquentes
+
+### LilOS, c'est quoi ?
+
+LilOS est un système d'exploitation x86 32 bits écrit de zéro, en C et en assembleur, par Abiye Enzo. Son shell, ses messages et sa documentation sont en français. Il est libre, sous licence MIT.
+
+### Est-ce une distribution Linux ?
+
+Non. LilOS n'utilise ni le noyau Linux ni aucun autre noyau : le secteur de démarrage, le noyau, les pilotes et le shell sont écrits pour lui.
+
+### Comment l'essayer sans rien installer ?
+
+Cliquez sur « Démarrer LilOS » sur cette page. La vraie image du système démarre dans votre navigateur, dans un émulateur x86. Rien n'est écrit sur votre ordinateur.
+
+### Sur quelles machines fonctionne-t-il ?
+
+Dans QEMU, ou sur un PC x86 qui démarre en mode BIOS, avec au moins 32 Mo de RAM. Le réseau demande une carte RTL8139. L'UEFI n'est pas encore pris en charge.
+
+### Peut-on s'en servir tous les jours ?
+
+Pas encore. LilOS sert à apprendre, à expérimenter et à tester des idées de sécurité. Il n'a pas d'interface graphique et ses fichiers vivent en mémoire : ils disparaissent à l'extinction.
+
+### Comment apprendre avec LilOS ?
+
+Le noyau est assez court pour être lu en entier. Commencez par la documentation, lancez le système dans QEMU, puis prenez un ticket « bon premier ticket » sur GitHub.

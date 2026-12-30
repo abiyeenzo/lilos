@@ -2,6 +2,12 @@
 
 Système d'exploitation x86 32 bits écrit from scratch, en français : bootloader NASM, noyau en C, mode utilisateur, comptes multi-utilisateurs, pile réseau et shell. Il démarre en BIOS (QEMU ou machine réelle en mode legacy).
 
+[![Build et test](https://github.com/abiyeenzo/lilos/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/abiyeenzo/lilos/actions/workflows/build.yml) [![Dernière version](https://img.shields.io/github/v/release/abiyeenzo/lilos?label=version)](https://github.com/abiyeenzo/lilos/releases/latest) [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+
+**[Essayer LilOS dans le navigateur](https://abiyeenzo.github.io/lilos/#demo)** | [Documentation](https://abiyeenzo.github.io/lilos/docs.html) | [Télécharger](https://github.com/abiyeenzo/lilos/releases/latest) | [Nouveautés](CHANGELOG.md)
+
+![Session LilOS : un programme qui lit la mémoire du noyau est tué, le shell continue](.github/demo.gif)
+
 ## Fonctions
 
 - **Démarrage** : secteur de boot BIOS, lecture du noyau par LBA, A20, mode protégé.
@@ -9,7 +15,7 @@ Système d'exploitation x86 32 bits écrit from scratch, en français : bootload
 - **Mémoire** : paging PAE, W^X (code en lecture seule, données non exécutables via NX), SMEP, page de garde de pile, double fault sur pile dédiée, `-fstack-clash-protection`.
 - **Mode utilisateur** : processus en ring 3 avec leur propre espace d'adressage, appels système par `int 0x80`, pointeurs validés, Ctrl+C. Un processus qui touche au noyau est tué sans arrêter le système.
 - **Multi-utilisateur** : comptes `root` et utilisateurs, mots de passe salés (SHA-256 itéré), connexion avec temporisation après un échec, `su`, droits sur les fichiers, commandes d'administration réservées à root.
-- **Réseau** : pilote RTL8139, ARP, IPv4, ICMP (ping), UDP, client DNS. Pas de TCP ni d'IPv6.
+- **Réseau** : pilote RTL8139, ARP, IPv4, ICMP (ping), UDP, clients DNS et DHCP. Pas de TCP ni d'IPv6.
 - **Shell** : commandes en français (les noms anglais restent acceptés), historique, saisie accentuée.
 
 ## Compiler et lancer
@@ -56,14 +62,14 @@ Mémoire physique : `0x7C00` bootloader, `0x10000` noyau, `0x90000` sommet de la
 ## Tests
 
 ```
-make test-heap test-lib test-fs test-sha test-net   # tests hôte avec ASan et UBSan
+make test-heap test-lib test-fs test-sha test-ed25519 test-net   # tests hôte avec ASan et UBSan
 make test                                           # QEMU : clavier, comptes, ring 3, réseau
 make test-attack                                    # 49 attaques depuis le mode utilisateur
 make test-netattack                                  # paquets hostiles envoyés à la VM
 make fuzz-shell SEED=1 ROUNDS=100                   # touches aléatoires dans le shell
 ```
 
-Les tests QEMU tapent de vraies touches AZERTY via le moniteur et lisent la sortie série. Le fuzzer réseau envoie des trames valides, mutées et aléatoires à la pile. La CI lance tout à chaque push.
+Les tests QEMU tapent de vraies touches AZERTY via le moniteur et lisent la sortie série. Le fuzzer réseau envoie des trames valides, mutées et aléatoires à la pile. `python3 tests/qemu_test.py build/lilos.img comptes` ne lance qu'un groupe (`base`, `protections`, `comptes`, `reseau`). La CI lance tout à chaque push.
 
 ## Sécurité
 
