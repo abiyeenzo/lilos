@@ -2,7 +2,7 @@
  *   vecteurs
  *   chaine <hote> <date> <cert.der>...            code de cert_chain
  *   va <ip> <port> <hote> <date> <chemin> [trace]  GET ; trace : octets recus
- *   rejoue <trace> <hote> <date>                  un octet abime a chaque position
+ *   rejoue <trace> <hote> <date> <part> <parts>   un octet abime a chaque position
  *   mutations <graine> <cert.der>...                          */
 #include <arpa/inet.h>
 #include <stdio.h>
@@ -130,24 +130,25 @@ int main(int c, char **v) {
         fprintf(stderr, "%d\n", r);
         return 0;
     }
-    if (c > 4 && !strcmp(v[1], "rejoue")) {
+    if (c > 6 && !strcmp(v[1], "rejoue")) {
         uint8_t *o = lit(v[2], &n);
         uint64_t date = strtoull(v[4], 0, 10);
+        uint32_t part = atoi(v[5]), parts = atoi(v[6]);
         rec = o; rec_n = n;
         int r = parcours(v[3], date, "/", NULL, &total);
         uint32_t entier = total;
         if (r || !entier) FAIL("rejeu intact : %d, %u octets", r, total);
-        for (uint32_t i = 0; i < n; i++) {
+        for (uint32_t i = part; i < n; i += parts) {
             o[i] ^= 1 << (i % 8);
             rec_pos = 0;
             if (!parcours(v[3], date, "/", NULL, &total)) FAIL("octet %u abime sans erreur", i);
             o[i] ^= 1 << (i % 8);
         }
-        for (uint32_t i = 0; i < n; i++) {
+        for (uint32_t i = part; i < n; i += parts) {
             rec_n = i; rec_pos = 0;
             if (!parcours(v[3], date, "/", NULL, &total)) FAIL("flux coupe a %u pris pour entier", i);
         }
-        printf("rejeu : %u octets, tous proteges\n", n);
+        printf("rejeu %u/%u : %u octets, tous proteges\n", part + 1, parts, n);
         return 0;
     }
     if (c > 3 && !strcmp(v[1], "mutations")) {

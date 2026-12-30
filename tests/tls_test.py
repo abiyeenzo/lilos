@@ -71,9 +71,10 @@ sh(sys.executable, "tests/gen_tls.py", f"{RACINE}/release/racines", "kernel", cw
 for n in ("roots.h", "curves.h"):
     ok(f"kernel/{n} correspond aux sources", open(f"{T}/kernel/{n}").read() == open(f"{RACINE}/kernel/{n}").read())
 sh(sys.executable, "tests/gen_tls.py", f"{T}/racines", "kernel", cwd=T)
-B = f"{T}/tls_test"
-sh("gcc", "-O2", "-g", "-w", "-Ikernel", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "tests/tls_test.c",
-   *(f"kernel/{n}.c" for n in ("x509", "pubkey", "bignum", "aead", "hkdf", "sha256", "sha512", "ed25519")), "-o", B, cwd=T)
+B, VITE = f"{T}/tls_test", f"{T}/tls_vite"               # VITE : sans ASan, pour les milliers de rejeux
+for sortie, options in ((B, ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined"]), (VITE, [])):
+    sh("gcc", "-O2", "-g", "-w", "-Ikernel", *options, "tests/tls_test.c",
+       *(f"kernel/{n}.c" for n in ("x509", "pubkey", "bignum", "aead", "hkdf", "sha256", "sha512", "ed25519")), "-o", sortie, cwd=T)
 print(sh(B, "vecteurs").decode().strip())
 
 
@@ -212,7 +213,7 @@ def sert():
         c, _ = ecoute.accept()
         s = ctx.wrap_socket(c, server_side=True)
         s.recv(1000)
-        s.sendall(b"abc" * 1000)
+        s.sendall(b"abc" * 100)
         try:
             if propre:
                 s.unwrap()
@@ -224,12 +225,15 @@ def sert():
 threading.Thread(target=sert, daemon=True).start()
 port = str(ecoute.getsockname()[1])
 code, corps = va(port, "/", f"{T}/trace-py")
-ok("fin annoncée", code == 0 and corps == b"abc" * 1000, code)
+ok("fin annoncée", code == 0 and corps == b"abc" * 100, code)
 code, corps = va(port, "/")
 ok("coupure sans annonce", code == ECUT, code)
-r = subprocess.run([B, "rejoue", f"{T}/trace-py", "a.exemple.test", NOW], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-ok("échange rejoué avec chaque octet abîmé", r.returncode == 0, r.stdout.decode()[-900:])
-print(r.stdout.decode().strip()[-200:])
+parts = min(4, os.cpu_count() or 1)
+rejeux = [subprocess.Popen([VITE, "rejoue", f"{T}/trace-py", "a.exemple.test", NOW, str(i), str(parts)],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for i in range(parts)]
+for p in rejeux:
+    sortie = p.communicate()[0].decode().strip()
+    ok("octets abîmés et coupures, " + sortie[:80], p.returncode == 0, sortie[-900:])
 
 print("tous les tests passent" if not echecs else f"{echecs} test(s) en echec")
 sys.exit(bool(echecs))

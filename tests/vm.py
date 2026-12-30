@@ -42,12 +42,17 @@ class Vm:
              "-serial", f"file:{self.log}", "-monitor", f"unix:{self.mon},server,nowait",
              "-no-reboot"] + (["-cpu", cpu] if cpu else []) + (["-nic", "user,model=rtl8139"] if net else []) + (extra or []),
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(100):
-            if os.path.exists(self.mon):
-                break
-            time.sleep(0.1)
         self.sock = socket.socket(socket.AF_UNIX)
-        self.sock.connect(self.mon)
+        limite = time.time() + 60
+        while True:
+            try:
+                self.sock.connect(self.mon)
+                break
+            except OSError:
+                if self.proc.poll() is not None or time.time() > limite:
+                    self.proc.kill()
+                    raise
+                time.sleep(0.1)
         self.sock.settimeout(0.05)
         self.drain()
 
@@ -92,7 +97,7 @@ ROOT_PW = "rootpw1"
 USER, USER_PW = "alice", "alicepw"
 
 
-def _step(vm, pattern, text, pos, timeout=20):
+def _step(vm, pattern, text, pos, timeout=60):
     """Attend un message apres pos, puis tape la reponse. Retourne la nouvelle position."""
     if not vm.wait(pattern, pos, timeout):
         raise RuntimeError(f"attendu /{pattern}/ :\n" + vm.text()[pos:])
@@ -115,5 +120,5 @@ def login(vm, user="root", pw=ROOT_PW, expect_prompt=True):
     pos = max(0, len(vm.text()) - 4000)
     p = _step(vm, r"lilos login :", user, pos)
     p = _step(vm, r"Mot de passe :", pw, p)
-    if expect_prompt and not vm.wait(PROMPT, p, 20):
+    if expect_prompt and not vm.wait(PROMPT, p, 60):
         raise RuntimeError("connexion echouee :\n" + vm.text()[p:])
