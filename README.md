@@ -11,7 +11,7 @@ Système d'exploitation x86 32 bits écrit from scratch, en français : bootload
 ## Fonctions
 
 - **Démarrage** : secteur de boot BIOS, lecture du noyau par LBA, A20, mode protégé.
-- **Noyau** : GDT, IDT, PIC, timer 100 Hz, clavier AZERTY (AltGr compris), VGA avec accents (UTF-8 vers CP437), port série, heap vérifié, système de fichiers en RAM avec propriétaires et droits.
+- **Noyau** : GDT, IDT, PIC, timer 100 Hz, clavier AZERTY (AltGr compris), VGA avec accents (UTF-8 vers CP437), port série, heap vérifié, fichiers avec propriétaires et droits, conservés sur un disque ATA dédié.
 - **Mémoire** : paging PAE, W^X (code en lecture seule, données non exécutables via NX), SMEP, page de garde de pile, double fault sur pile dédiée, `-fstack-clash-protection`.
 - **Mode utilisateur** : processus en ring 3 avec leur propre espace d'adressage, appels système par `int 0x80`, pointeurs validés, Ctrl+C. Un processus qui touche au noyau est tué sans arrêter le système.
 - **Multi-utilisateur** : comptes `root` et utilisateurs, mots de passe salés (SHA-256 itéré), connexion avec temporisation après un échec, `su`, droits sur les fichiers, commandes d'administration réservées à root.
@@ -29,7 +29,18 @@ make run          # lance dans QEMU (réseau RTL8139 inclus)
 make run-serial   # sans fenêtre, sortie sur le terminal
 ```
 
-Au premier démarrage, LilOS demande le mot de passe de `root` puis crée un compte utilisateur. Les comptes et fichiers vivent en RAM : tout est recréé à chaque démarrage. Il faut au moins 32 Mo de RAM.
+Au premier démarrage, LilOS demande le mot de passe de `root` puis crée un compte utilisateur. Sans disque de données, les comptes et fichiers vivent en RAM et sont recréés à chaque démarrage. Il faut au moins 32 Mo de RAM.
+
+Pour les conserver, ajoutez un disque vierge et préparez-le une fois, en root :
+
+```
+truncate -s 4M donnees.img
+qemu-system-i386 -drive format=raw,file=build/lilos.img -drive format=raw,file=donnees.img -nic user,model=rtl8139
+disque                        # numéro et taille de chaque disque
+disque preparer 2 oui         # seulement sur un disque vierge
+```
+
+LilOS n'écrit jamais sur un disque qu'il n'a pas préparé, et refuse de préparer un disque qui contient déjà des données.
 
 Pour le réseau, QEMU doit émuler une RTL8139 : `qemu-system-i386 -drive format=raw,file=build/lilos.img -nic user,model=rtl8139`. Les adresses par défaut sont celles du réseau utilisateur de QEMU (10.0.2.15, passerelle 10.0.2.2, DNS 10.0.2.3).
 
@@ -63,9 +74,10 @@ Mémoire physique : `0x7C00` bootloader, `0x10000` noyau, `0x90000` sommet de la
 ## Tests
 
 ```
-make test-heap test-lib test-fs test-sha test-ed25519 test-net   # tests hôte avec ASan et UBSan
+make test-heap test-lib test-fs test-store test-sha test-ed25519 test-net   # tests hôte avec ASan et UBSan
 make test                                           # QEMU : clavier, comptes, ring 3, réseau
 make test-attack                                    # 50 attaques depuis le mode utilisateur
+make test-disk                                       # données conservées, coupure, disques étrangers
 make test-iso                                        # démarrage de l'ISO en CD et en clé USB
 make test-netattack                                  # paquets hostiles envoyés à la VM
 make fuzz-shell SEED=1 ROUNDS=100                   # touches aléatoires dans le shell

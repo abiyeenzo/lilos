@@ -1,8 +1,8 @@
 #include "lilos.h"
 
 /* Comptes utilisateurs. Les mots de passe ne sont jamais stockes : on garde
- * un sel aleatoire et SHA-256 itere. Les comptes vivent en RAM (pas de disque),
- * donc ils sont recrees au premier demarrage de chaque session. */
+ * un sel aleatoire et SHA-256 itere. Sans disque LilOS (store.c), les comptes
+ * vivent en RAM et sont recrees a chaque demarrage. */
 
 #define MAX_USERS   8
 #define NAME_MAX_U  16
@@ -20,6 +20,7 @@ struct user {
 
 static struct user users[MAX_USERS];
 static uint32_t next_uid = 1000;
+uint32_t users_changes;
 
 /* --- hachage --- */
 
@@ -97,6 +98,7 @@ int users_add(const char *name, const char *pw, int is_root) {
         random_bytes(users[i].salt, 16);
         derive(users[i].salt, pw, users[i].hash);
         users[i].used = 1;
+        users_changes++;
         return (int)users[i].uid;
     }
     return -3;
@@ -120,6 +122,7 @@ int users_set_password(const char *name, const char *pw) {
     if (!users_valid_password(pw)) return -2;
     random_bytes(u->salt, 16);
     derive(u->salt, pw, u->hash);
+    users_changes++;
     return 0;
 }
 
@@ -128,6 +131,7 @@ int users_remove(const char *name) {
     if (!u || u->uid == 0) return -1;
     fs_remove_owned_by(u->uid);
     memset(u, 0, sizeof(*u));
+    users_changes++;
     return 0;
 }
 
@@ -150,6 +154,60 @@ int users_list(int index, const char **name, uint32_t *uid) {
         if (index-- == 0) { *name = users[i].name; *uid = users[i].uid; return 1; }
     }
     return 0;
+}
+
+/* --- copie sur disque : prochain uid, nombre, puis uid, nom, sel, empreinte --- */
+
+#define REC_USER (4 + NAME_MAX_U + 16 + 32)
+
+uint32_t users_export(uint8_t *out, uint32_t max) {
+    uint32_t n = 0, at = 8;
+    for (int i = 0; i < MAX_USERS; i++) {
+        const struct user *u = &users[i];
+        if (!u->used || at + REC_USER > max) continue;
+        memcpy(out + at, &u->uid, 4);
+        memcpy(out + at + 4, u->name, NAME_MAX_U);
+        memcpy(out + at + 4 + NAME_MAX_U, u->salt, 16);
+        memcpy(out + at + 20 + NAME_MAX_U, u->hash, 32);
+        at += REC_USER;
+        n++;
+    }
+    memcpy(out, &next_uid, 4);
+    memcpy(out + 4, &n, 4);
+    return at;
+}
+
+/* Verifie la liste, et la charge si apply. Il faut un seul root et des uid distincts. */
+int users_import(const uint8_t *in, uint32_t len, int apply) {
+    static struct user t[MAX_USERS];
+    uint32_t next, n, roots = 0;
+    if (len < 8) return 0;
+    memcpy(&next, in, 4);
+    memcpy(&n, in + 4, 4);
+    if (n > MAX_USERS || len != 8 + n * REC_USER || next < 1000) return 0;
+
+    memset(t, 0, sizeof(t));
+    for (uint32_t i = 0; i < n; i++) {
+        const uint8_t *p = in + 8 + i * REC_USER;
+        memcpy(&t[i].uid, p, 4);
+        memcpy(t[i].name, p + 4, NAME_MAX_U);
+        memcpy(t[i].salt, p + 4 + NAME_MAX_U, 16);
+        memcpy(t[i].hash, p + 20 + NAME_MAX_U, 32);
+        t[i].used = 1;
+        if (t[i].name[NAME_MAX_U - 1] || !valid_user(t[i].name)) return 0;
+        if (t[i].uid == 0) roots++;
+        else if (t[i].uid < 1000 || t[i].uid >= next) return 0;
+        if ((t[i].uid == 0) != !strcmp(t[i].name, "root")) return 0;
+        for (uint32_t j = 0; j < i; j++)
+            if (t[j].uid == t[i].uid || !strcmp(t[j].name, t[i].name)) return 0;
+    }
+    if (roots != 1) return 0;
+    if (apply) {
+        memcpy(users, t, sizeof(users));
+        next_uid = next;
+    }
+    memset(t, 0, sizeof(t));
+    return 1;
 }
 
 /* --- saisie --- */

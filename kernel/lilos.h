@@ -152,6 +152,9 @@ int  fs_chmod(const char *name, uint8_t mode, uint32_t uid);
 int  fs_chown(const char *name, uint32_t new_uid, uint32_t uid);
 int  fs_list(uint32_t index, struct fs_info *out);
 void fs_remove_owned_by(uint32_t uid);
+extern uint32_t fs_changes;         /* augmente a chaque modification */
+uint32_t fs_export(uint8_t *out, uint32_t max);
+int  fs_import(const uint8_t *in, uint32_t len);
 const char *fs_strerror(int err);
 
 /* --- user.c : processus en mode utilisateur --- */
@@ -244,6 +247,34 @@ int      users_list(int index, const char **name, uint32_t *uid);
 int      read_secret(char *out, int max);
 int      ask_new_password(char *pw, int max);
 uint32_t users_login(void);
+extern uint32_t users_changes;
+uint32_t users_export(uint8_t *out, uint32_t max);
+int      users_import(const uint8_t *in, uint32_t len, int apply);
+
+/* --- ata.c, store.c : disque et donnees conservees --- */
+#define ATA_DISKS 4
+struct ata_disk { int present; uint32_t sectors; char model[41]; };
+void     ata_init(void);
+const struct ata_disk *ata_get(int d);
+int      ata_read(int d, uint32_t lba, void *buf, uint32_t n);
+int      ata_write(int d, uint32_t lba, const void *buf, uint32_t n);
+int      ata_flush(int d);
+
+#define STORE_MIN_SECTORS 2048
+#define STORE_OK        0
+#define STORE_ENONE     (-1)
+#define STORE_EDAMAGED  (-2)
+#define STORE_ENOMEM    (-3)
+#define STORE_EIO       (-4)
+#define STORE_ENOTBLANK (-5)
+#define STORE_ESMALL    (-6)
+#define STORE_EBUSY     (-7)
+int      store_init(void);
+int      store_disk(void);
+int      store_sync(void);
+int      store_check(int d);
+int      store_format(int d);
+const char *store_strerror(int r);
 
 /* --- shell.c --- */
 void shell_run(uint32_t uid);

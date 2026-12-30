@@ -317,6 +317,40 @@ static void cmd_panic(int argc, char **argv) {
     panic("déclenché depuis le shell");
 }
 
+static void sync_disk(void) {
+    int r = store_sync();
+    if (r) kprintf("disque : %s, modifications non enregistrées\n", store_strerror(r));
+}
+
+static void cmd_disk(int argc, char **argv) {
+    uint32_t n;
+    if (argc == 1) {
+        for (int d = 0; d < ATA_DISKS; d++) {
+            const struct ata_disk *k = ata_get(d);
+            if (k) kprintf("  %d  %-24s %u Ko%s\n", d + 1, k->model, k->sectors / 2,
+                           d == store_disk() ? "  (utilisé par LilOS)" : "");
+        }
+        kputs(store_disk() >= 0 ? "comptes et fichiers conservés sur le disque\n"
+                                : "comptes et fichiers en RAM, perdus à l'arrêt\n");
+        return;
+    }
+    if (strcmp(argv[1], "preparer") || argc < 3 || parse_uint(argv[2], &n) || n < 1 || n > ATA_DISKS) {
+        kputs("usage : disque [preparer <numéro> oui]\n");
+        return;
+    }
+    if (UID() != 0) { kputs("permission refusée\n"); return; }
+    int d = (int)n - 1, r = store_check(d);
+    if (r) { kprintf("erreur : %s\n", store_strerror(r)); return; }
+    if (argc < 4 || strcmp(argv[3], "oui")) {
+        kprintf("Le disque %u (%s, %u Ko) est vierge et sera réservé à LilOS.\n", n, ata_get(d)->model, ata_get(d)->sectors / 2);
+        kprintf("Pour confirmer : disque preparer %u oui\n", n);
+        return;
+    }
+    r = store_format(d);
+    if (r) kprintf("erreur : %s\n", store_strerror(r));
+    else kputs("disque prêt : comptes et fichiers seront conservés\n");
+}
+
 static void fs_report(int r);
 
 /* --- reseau --- */
@@ -751,11 +785,12 @@ static const struct command commands[] = {
     { "hexdump", NULL, "affiche la mémoire : hexdump <adresse> [longueur]", cmd_hexdump, 1 },
     { "memtest", NULL, "teste l'allocateur mémoire", cmd_memtest, 0 },
     { "historique", "history", "dernières commandes", cmd_history, 0 },
+    { "disque", "disk", "disques et données conservées : disque [preparer <numéro> oui]", cmd_disk, 0 },
     { "redemarrer", "reboot", "redémarre la machine", cmd_reboot, 1 },
     { "eteindre", "halt", "éteint (QEMU) ou arrête le processeur", cmd_halt, 1 },
     { "panic", NULL, "provoque un kernel panic", cmd_panic, 1 },
     { "proteger", "protect", "teste W^X : proteger <text|rodata|stack|heap|data>", cmd_protect, 1 },
-    { "ls", "lister", "liste les fichiers (RAM)", cmd_ls, 0 },
+    { "ls", "lister", "liste les fichiers", cmd_ls, 0 },
     { "ecrire", "write", "écrit un fichier : ecrire <fichier> [texte]", cmd_write, 0 },
     { "ajouter", "append", "ajoute une ligne : ajouter <fichier> <texte>", cmd_append, 0 },
     { "afficher", "cat", "affiche un fichier", cmd_cat, 0 },
@@ -818,6 +853,7 @@ void shell_run(uint32_t uid) {
     memset(history, 0, sizeof(history));
 
     while (!logout_req) {
+        sync_disk();
         prompt();
         readline(line);
         if (!line[0]) continue;
@@ -826,6 +862,7 @@ void shell_run(uint32_t uid) {
         hist_count++;
         execute(line);
     }
+    sync_disk();
     vga_set_default(7, 0);
     kputc('\n');
 }

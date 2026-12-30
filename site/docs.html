@@ -59,7 +59,8 @@ cd lilos
 make            # construit build/lilos.img
 make iso        # construit build/lilos.iso (demande genisoimage)
 make run        # lance dans QEMU, réseau RTL8139 inclus</code></pre>
-        <p>Au premier démarrage, LilOS demande le mot de passe de <code>root</code>, puis crée un compte utilisateur. Les comptes et les fichiers vivent en RAM : tout est recréé à chaque démarrage. Il faut au moins 32 Mo de RAM.</p>
+        <p>Au premier démarrage, LilOS demande le mot de passe de <code>root</code>, puis crée un compte utilisateur. Sans disque de données, les comptes et les fichiers vivent en RAM : tout est recréé à chaque démarrage. Il faut au moins 32 Mo de RAM.</p>
+        <p>Pour les conserver, ajoutez un disque IDE vierge d'au moins 1 Mo. En root, <code>disque</code> donne son numéro et <code>disque preparer 2 oui</code> le réserve à LilOS. Un disque qui contient déjà des données est refusé et n'est jamais modifié.</p>
         <p>Essayez :</p>
         <pre class="code"><code>aide
 ecrire notes.txt café à côté
@@ -88,11 +89,12 @@ lancer bonjour</code></pre>
 <tr><td>hexdump <span class="tag-root">root</span></td><td></td><td>affiche la mémoire : hexdump &lt;adresse&gt; [longueur]</td></tr>
 <tr><td>memtest</td><td></td><td>teste l&#x27;allocateur mémoire</td></tr>
 <tr><td>historique</td><td>history</td><td>dernières commandes</td></tr>
+<tr><td>disque</td><td>disk</td><td>disques et données conservées : disque [preparer &lt;numéro&gt; oui]</td></tr>
 <tr><td>redemarrer <span class="tag-root">root</span></td><td>reboot</td><td>redémarre la machine</td></tr>
 <tr><td>eteindre <span class="tag-root">root</span></td><td>halt</td><td>éteint (QEMU) ou arrête le processeur</td></tr>
 <tr><td>panic <span class="tag-root">root</span></td><td></td><td>provoque un kernel panic</td></tr>
 <tr><td>proteger <span class="tag-root">root</span></td><td>protect</td><td>teste W^X : proteger &lt;text|rodata|stack|heap|data&gt;</td></tr>
-<tr><td>ls</td><td>lister</td><td>liste les fichiers (RAM)</td></tr>
+<tr><td>ls</td><td>lister</td><td>liste les fichiers</td></tr>
 <tr><td>ecrire</td><td>write</td><td>écrit un fichier : ecrire &lt;fichier&gt; [texte]</td></tr>
 <tr><td>ajouter</td><td>append</td><td>ajoute une ligne : ajouter &lt;fichier&gt; &lt;texte&gt;</td></tr>
 <tr><td>afficher</td><td>cat</td><td>affiche un fichier</td></tr>
@@ -199,7 +201,7 @@ gh attestation verify lilos.img --repo abiyeenzo/lilos</code></pre>
 
       <section id="tests">
         <h2>Tests</h2>
-        <pre class="code"><code>make test-heap test-lib test-fs test-sha test-net   # tests hôte, ASan et UBSan
+        <pre class="code"><code>make test-heap test-lib test-fs test-store test-sha test-ed25519 test-net   # tests hôte, ASan et UBSan
 make test                                           # QEMU : clavier, comptes, ring 3, réseau
 make test-attack                                    # 50 attaques depuis le mode utilisateur
 make test-netattack                                 # paquets hostiles envoyés à la VM

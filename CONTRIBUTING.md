@@ -26,10 +26,12 @@ Au premier démarrage, LilOS demande un mot de passe root puis crée un compte. 
 
 | Commande | Ce qu'elle vérifie |
 | --- | --- |
-| `make test-heap test-lib test-fs test-sha test-net` | allocateur, fonctions de base, fichiers, SHA-256, pile réseau (hôte, avec ASan et UBSan) |
+| `make test-heap test-lib test-fs test-store test-sha test-ed25519 test-net` | allocateur, fonctions de base, fichiers, données sur disque, cryptographie, pile réseau (hôte, avec ASan et UBSan) |
 | `make test` | clavier AZERTY, comptes, mode utilisateur, réseau, dans QEMU |
 | `make test-attack` | 50 attaques depuis un processus non privilégié |
 | `make test-netattack` | paquets hostiles envoyés à la machine virtuelle |
+| `make test-disk` | données conservées, coupure, disques étrangers jamais modifiés |
+| `make test-iso` | démarrage de l'ISO en CD et en clé USB |
 | `make fuzz-shell SEED=1 ROUNDS=100` | touches aléatoires dans le shell |
 
 La CI lance tout à chaque push et à chaque pull request. Une PR dont la CI est rouge ne sera pas fusionnée.
