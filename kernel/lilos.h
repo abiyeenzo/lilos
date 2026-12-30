@@ -166,6 +166,7 @@ int  fs_mkdir(const char *name, uint32_t uid);
 int  fs_dir(const char *name, uint32_t uid, char *out);
 int  fs_chdir(const char *name, uint32_t uid);
 const char *fs_cwd(void);
+void fs_set_cwd(const char *path);
 const char *fs_child(const char *dir, const char *path);
 int  fs_copy(const char *src, const char *dst, uint32_t uid);
 int  fs_chmod(const char *name, uint8_t mode, uint32_t uid);
@@ -182,7 +183,16 @@ const char *fs_strerror(int err);
 #define USER_END    0x40100000u
 #define USER_KILLED  (-2)
 #define USER_FAULTED (-3)
-int      user_run(const char *prog, int argc, char **argv, uint32_t uid);
+#define USER_NOSLOT  (-4)
+struct proc_info { uint32_t pid, uid; const char *name, *state; };
+int      user_run(const char *prog, int argc, char **argv, uint32_t uid, int level, uint32_t *bg);
+int      user_yield(void);
+void     user_reap(void);
+int      user_kill(uint32_t pid, uint32_t uid);
+void     user_kill_level(int level);
+void     user_kill_uid(uint32_t uid);
+int      user_list(int i, struct proc_info *out);
+void     tss_set_esp0(uint32_t esp);
 int      user_program_count(void);
 const char *user_program_name(int i);
 void     syscall_dispatch(struct regs *r);

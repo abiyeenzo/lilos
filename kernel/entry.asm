@@ -65,46 +65,42 @@ isr_stub_128:
     push dword 128
     jmp isr_common
 
-; Entree en ring 3 : void user_enter(eip, esp_utilisateur). Retourne quand le
-; processus se termine (user_return restaure le contexte du noyau).
-global user_enter
-user_enter:
+; void context_switch(uint32_t *save_esp, uint32_t next_esp) : interruptions coupees
+global context_switch
+context_switch:
     push ebp
     push ebx
     push esi
     push edi
-    mov [saved_kesp], esp
-    mov eax, [esp + 20]
-    mov ecx, [esp + 24]
-    mov dx, 0x23
-    mov ds, dx
-    mov es, dx
-    mov fs, dx
-    mov gs, dx
-    push dword 0x23
-    push ecx
-    push dword 0x202
-    push dword 0x1B
-    push eax
-    iret
-
-; void user_return(int status) : abandonne la pile courante et revient a
-; l'appelant de user_enter avec status en valeur de retour.
-global user_return
-user_return:
-    mov eax, [esp + 4]
-    mov esp, [saved_kesp]
-    mov dx, 0x10
-    mov ds, dx
-    mov es, dx
-    mov fs, dx
-    mov gs, dx
-    cld
+    pushfd
+    mov eax, [esp + 24]
+    mov edx, [esp + 28]
+    mov [eax], esp
+    mov esp, edx
+    popfd
     pop edi
     pop esi
     pop ebx
     pop ebp
     ret
+
+; Premier passage en ring 3 : le cadre iret est deja sur la pile. Aucun registre
+; du noyau ne doit arriver au processus.
+global user_start
+user_start:
+    mov ax, 0x23
+    mov ds, ax
+    mov es, ax
+    mov fs, ax
+    mov gs, ax
+    xor eax, eax
+    xor ebx, ebx
+    xor ecx, ecx
+    xor edx, edx
+    xor esi, esi
+    xor edi, edi
+    xor ebp, ebp
+    iret
 
 isr_common:
     pusha
@@ -128,9 +124,6 @@ isr_common:
     popa
     add esp, 8
     iret
-
-section .bss
-saved_kesp: resd 1
 
 section .rodata
 global isr_stub_table

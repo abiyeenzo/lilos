@@ -306,6 +306,62 @@ def groupe_fichiers():
     vm.close()
 
 
+def groupe_processus():
+    vm = boot()
+    check(vm, "lancer boucle &", r"\[\d+\] boucle\n")            # ne rend jamais la main
+    check(vm, "echo toujours la", r"\ntoujours la\n")
+    check(vm, "ps", r"root +boucle +prêt\n1 processus")
+    n = len(vm.text())
+    vm.type("lancer metronome tic 8 &")
+    vm.type("lancer metronome tac 8 &")
+    vm.wait(r"(?s)(metronome terminé.*){2}", n, 1)
+    time.sleep(3)
+    vm.type("")
+    vm.wait(r"(?s)(metronome terminé \(code 0\).*){2}", n, 10)
+    sortie = re.findall(r"(tic|tac)\r?\n", vm.text()[n:])
+    melange = "tac" in sortie and "tic" in sortie[sortie.index("tac"):]
+    ok = sortie.count("tic") == 8 and sortie.count("tac") == 8 and melange
+    print(("ok     " if ok else "ECHEC  ") + f"deux programmes en alternance : {' '.join(sortie)}")
+    if not ok:
+        failures.append("alternance")
+    check(vm, "lancer bonjour", r"(?s)onjour.*root# ")                # premier plan avec boucle en fond
+    check(vm, "lancer noyau &", r"(?s)\[\d+\] noyau\n.*noyau \(pid \d+\) tué")
+    check(vm, "", r"\] noyau tué")
+    check(vm, "ps", r"\n1 processus")
+    check(vm, "lancer saisie &", r"\[\d+\] saisie\n")               # pas de clavier en arriere-plan
+    check(vm, "echo clavier au shell", r"\nclavier au shell\n")
+
+    # droits, quota et fin de session
+    pid = re.findall(r"\[(\d+)\] boucle", vm.text())[0]
+    check(vm, "su alice", r"alice\$ ")
+    check(vm, f"tuer {pid}", r"permission refusée")
+    check(vm, "tuer 99999", r"introuvable")
+    for _ in range(4):
+        check(vm, "lancer boucle &", r"\[\d+\] boucle\n", 20)
+    check(vm, "lancer boucle &", r"trop de processus", 20)
+    check(vm, "deconnexion", r"root# ", 20)
+    check(vm, "ps", r"root +boucle +prêt\n1 processus")
+    check(vm, f"tuer {pid}", r"root# ")
+    check(vm, "ps", r"\n0 processus")
+
+    # un programme garde son dossier de lancement ; Ctrl+C ne touche que le premier plan
+    check(vm, "dossier d", r"root# ")
+    check(vm, "lancer metronome fond 100 &", r"\[\d+\] metronome")
+    pos = len(vm.text())
+    vm.type("lancer boucle")
+    time.sleep(1)
+    vm.type("\x03", enter=False)
+    fini = vm.wait(r"interrompu", pos, 10)
+    print(("ok     " if fini else "ECHEC  ") + "Ctrl+C au premier plan")
+    if not fini:
+        failures.append("Ctrl+C")
+    check(vm, "ps", r"root +metronome +en attente\n1 processus|root +metronome +prêt\n1 processus")
+    vm.type("deconnexion")
+    vmmod.login(vm)
+    check(vm, "ps", r"\n0 processus")
+    vm.close()
+
+
 def groupe_reseau():
     vm = boot()                                          # sans carte RTL8139
     check(vm, "reseau", r"aucune carte réseau")
@@ -359,7 +415,7 @@ def groupe_reseau():
         vm.close()
 
 
-GROUPES = {"base": groupe_base, "fichiers": groupe_fichiers, "protections": groupe_protections,
+GROUPES = {"base": groupe_base, "fichiers": groupe_fichiers, "processus": groupe_processus, "protections": groupe_protections,
            "comptes": groupe_comptes, "reseau": groupe_reseau}
 choisis = sys.argv[2:] or list(GROUPES)
 inconnus = [g for g in choisis if g not in GROUPES]

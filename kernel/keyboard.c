@@ -126,6 +126,7 @@ void keyboard_init(void) {
 int keyboard_getc(void) {
     for (;;) {
         net_poll();                     /* repond aux paquets (ARP, ping) pendant l'attente */
+        int ran = user_yield();
         __asm__ volatile ("cli");
         if (qtail != qhead) {
             int k = queue[qtail];
@@ -133,6 +134,7 @@ int keyboard_getc(void) {
             __asm__ volatile ("sti");
             return k;
         }
-        __asm__ volatile ("sti; hlt");
+        if (ran) __asm__ volatile ("sti");
+        else __asm__ volatile ("sti; hlt");
     }
 }
