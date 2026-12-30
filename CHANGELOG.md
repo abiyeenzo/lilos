@@ -2,6 +2,14 @@
 
 Les versions suivent [SemVer](https://semver.org/lang/fr/). Chaque image publiée est signée, voir [Vérifier une release](https://abiyeenzo.github.io/lilos/docs.html).
 
+## Non publié
+
+### Sécurité
+
+- `su` et `deconnexion` effacent l'historique : après `su root`, un utilisateur pouvait relire les commandes de root, et restait dans son dossier privé.
+- L'identifiant et le port des requêtes DNS, ainsi que l'identifiant DHCP, viennent du générateur aléatoire et non plus de l'horloge du processeur.
+- Page de garde sous la pile noyau de chaque processus.
+
 ## 0.5.0 (30 décembre 2026)
 
 ### Ajouts

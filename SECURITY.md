@@ -19,7 +19,7 @@ LilOS est un système d'exploitation pédagogique. Il n'a pas été audité et n
 - **Terminal** : les textes des fichiers et des programmes sont filtrés avant affichage (caractères de contrôle C0 et C1).
 - **Heap** : en-têtes avec magic, pointeurs et double libération détectés.
 - **Comptes** : mots de passe salés et hachés par SHA-256 itéré, comparaison en temps constant, même travail pour un compte inconnu, temporisation après un échec, saisie sans écho.
-- **Pile** : canaris aléatoires dans le noyau (`-fstack-protector-strong`), page de garde.
+- **Pile** : canaris aléatoires dans le noyau (`-fstack-protector-strong`), page de garde sous la pile principale et sous la pile noyau de chaque processus.
 - **Adresses aléatoires** : à chaque lancement, le code, les données et la pile d'un programme sont placés au hasard entre `0x40000000` et `0x80000000`. Le noyau, lui, reste à une adresse fixe.
 - **Construction** : deux compilations du même commit avec les mêmes outils donnent la même image et le même ISO, octet pour octet (`make test-repro`).
 - **Disque** : LilOS n'écrit que sur un disque portant sa signature, posée uniquement sur un disque vierge et par root. Le contenu relu est vérifié avant usage (empreinte, bornes, noms, un seul root).
@@ -46,8 +46,8 @@ LilOS est un système d'exploitation pédagogique. Il n'a pas été audité et n
 ## Limites connues
 
 - Le disque de données n'est pas chiffré : qui a le disque peut lire les fichiers et tenter de deviner les mots de passe à partir de leurs empreintes.
-- L'aléa des adresses ne couvre que la pile des programmes : leur code et le noyau sont à des adresses fixes. Les programmes utilisateur n'ont pas de canari.
-- L'entropie (sels, identifiants DNS) vient du compteur de cycles et des ticks : suffisante pour des valeurs distinctes, pas pour de la cryptographie forte.
+- Le noyau est à une adresse fixe. Les programmes utilisateur n'ont pas de canari.
+- Sans RDRAND, l'aléa vient du compteur de cycles, des ticks et des frappes au clavier : avant les premières frappes, il reste faible.
 - L'ARP n'authentifie pas : un attaquant sur le même réseau local peut répondre à une requête légitime avant la bonne machine.
 - Mise à jour : quelqu'un placé sur le réseau peut cacher l'existence d'une nouvelle version, pas en faire accepter une fausse. La plus haute version confirmée est gardée sur le disque système : qui peut écrire sur ce disque peut la changer, comme il peut changer le noyau.
 - DNS en clair, sans DNSSEC. `tcp` et `http://` ne sont pas chiffrés : quelqu'un placé sur le chemin peut lire et modifier ces échanges.

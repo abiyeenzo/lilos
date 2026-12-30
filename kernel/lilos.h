@@ -132,6 +132,8 @@ static inline void cpuid_leaf(uint32_t leaf, uint32_t *r) {
 void paging_init(void);
 int  paging_nx_enabled(void);
 int  paging_range_mapped(uint32_t addr, uint32_t len);
+void paging_guard(void *page);
+void user_init(void);
 
 /* --- heap.c --- */
 struct heap_stats { uint32_t used, free, blocks; };

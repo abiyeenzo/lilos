@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Demarre l'image dans QEMU, tape des commandes au clavier PS/2 via le
 moniteur QEMU et verifie la sortie sur le port serie."""
-import os, re, sys, time
+import os, re, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vm as vmmod
 from vm import Vm
@@ -108,6 +108,10 @@ def groupe_base():
     check(vm, "hexdump 0xfffffff0 64", r"hors de la zone mappée")
     check(vm, "hexdump 0x7ffff 4", r"hors de la zone mappée")     # page de garde de la pile
     check(vm, "hexdump 0x7efff 2", r"hors de la zone mappée")     # chevauche la garde
+    base = next(int(l.split()[0], 16) for l in subprocess.check_output(["nm", "build/kernel.elf"], text=True).splitlines()
+                if l.endswith(" kstacks"))
+    for i in (0, 5):                                              # sous la pile noyau de chaque processus
+        check(vm, f"hexdump {base + i * 0x3000 + 0xfff:#x} 1", r"hors de la zone mappée")
     check(vm, "hexdump 0x1fffff0 32", r"hors de la zone mappée")  # depasse 32 Mo
     check(vm, "hexdump 0x80000 16", r"00080000  ")                # pile mappée
     check(vm, "hexdump zzz", r"usage : hexdump")
@@ -238,10 +242,17 @@ def groupe_comptes():
     check(vm, "droits prive.txt 60", vmmod.PROMPT)
     check(vm, "su eve", vmmod.PROMPT)                                # root passe sans mot de passe
     check(vm, "id", r"uid=1001\(eve\)")
+    check(vm, "historique", r"historique\r?\n\s+1  id\r?\n\s+2  historique")    # rien de root
     check(vm, "su root", r"Mot de passe")
     vm.type(vmmod.ROOT_PW, delay=0.03)
+    check(vm, "dossier coffre", vmmod.PROMPT)
+    check(vm, "droits coffre 60", vmmod.PROMPT)
+    check(vm, "aller coffre", vmmod.PROMPT)
     check(vm, "supprimeruser eve", r"session ouverte")               # eve est encore dans la pile de su
     check(vm, "deconnexion", vmmod.PROMPT)
+    check(vm, "historique", r"historique\r?\n\s+1  historique")       # ni apres le retour
+    check(vm, "ou", r"ou\r?\n/\r?\n")                                # ni dans son dossier prive
+    check(vm, "aller /", vmmod.PROMPT)
     check(vm, "afficher prive.txt", r"permission refusée")           # eve ne lit pas le fichier de root
     check(vm, "lancer lire prive.txt", r"lire : erreur -6")          # meme depuis le mode utilisateur
     check(vm, "ecrire prive.txt piratage", r"permission refusée")
@@ -250,6 +261,7 @@ def groupe_comptes():
     check(vm, "proprietaire prive.txt eve", r"permission refusée")
     check(vm, "deconnexion", vmmod.PROMPT)                            # retour a root
     check(vm, "id", r"uid=0\(root\)")
+    check(vm, "supprimer coffre", vmmod.PROMPT)
     check(vm, "afficher prive.txt", r"confidentiel")
     check(vm, "proprietaire prive.txt eve", vmmod.PROMPT)
     check(vm, "ls", r"rw----\s+eve\s+prive\.txt")

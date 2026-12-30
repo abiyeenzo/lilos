@@ -84,13 +84,18 @@ struct proc {
 };
 
 static struct proc procs[MAX_PROCS];
-static uint8_t kstacks[MAX_PROCS][KSTACK] __attribute__((aligned(16)));
+/* Sous chaque pile, une page non mappee arrete un debordement */
+static struct { uint8_t guard[4096], stack[KSTACK]; } kstacks[MAX_PROCS] __attribute__((aligned(4096)));
 static struct proc *cur;                /* NULL : le shell */
 static struct proc *fg;                 /* au premier plan : le shell attend sa fin */
 static uint32_t shell_esp, next_pid = 1;
 
 static uint32_t kstack_top(const struct proc *p) {
-    return (uint32_t)kstacks[p - procs] + KSTACK;
+    return (uint32_t)kstacks[p - procs].stack + KSTACK;
+}
+
+void user_init(void) {
+    for (int i = 0; i < MAX_PROCS; i++) paging_guard(kstacks[i].guard);
 }
 
 static int runnable(const struct proc *p) {

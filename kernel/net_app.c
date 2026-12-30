@@ -67,9 +67,9 @@ static void dns_rx(uint32_t src, uint16_t sport, const uint8_t *d, uint32_t n) {
 }
 
 static uint32_t entropy(void) {
-    uint32_t lo, hi;
-    __asm__ volatile ("rdtsc" : "=a"(lo), "=d"(hi));
-    return lo ^ (hi * 2654435761u) ^ (timer_ticks() * 40503u);
+    uint32_t v;
+    random_bytes((uint8_t *)&v, sizeof(v));
+    return v;
 }
 
 int net_resolve(const char *name, uint32_t *ip) {

@@ -604,6 +604,13 @@ static int check_password(const char *name) {
     return ok;
 }
 
+/* Changement d'utilisateur : ni les commandes ni le dossier prive ne suivent. */
+static void switch_user(void) {
+    hist_count = 0;
+    memset(history, 0, sizeof(history));
+    if (fs_chdir(fs_cwd(), UID())) fs_chdir("/", UID());
+}
+
 static void cmd_su(int argc, char **argv) {
     const char *name = argc > 1 ? argv[1] : "root";
     uint32_t uid;
@@ -611,12 +618,15 @@ static void cmd_su(int argc, char **argv) {
     if (uid_depth >= 3) { kputs("trop de su imbriqués\n"); return; }
     if (UID() != 0 && !check_password(name)) { kputs("su : mot de passe incorrect\n"); return; }
     uid_stack[++uid_depth] = uid;
+    switch_user();
 }
 
 static void cmd_logout(int argc, char **argv) {
     (void)argc; (void)argv;
-    if (uid_depth > 0) user_kill_level(uid_depth--);
-    else logout_req = 1;
+    if (uid_depth > 0) {
+        user_kill_level(uid_depth--);
+        switch_user();
+    } else logout_req = 1;
 }
 
 static void cmd_passwd(int argc, char **argv) {
