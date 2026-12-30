@@ -166,7 +166,11 @@ arret = threading.Event()
 def inonder():
     f = eth(GUEST_MAC, PEER_MAC, 0x0800, ipv4(PEER_IP, GUEST_IP, 1, icmp_echo(9, 1, data=b"x" * 56)))
     bloc = (struct.pack("!I", len(f)) + f) * 200
-    while not arret.is_set(): net.sock.sendall(bloc)
+    while not arret.is_set():
+        net.sock.sendall(bloc)
+        # La PCnet de QEMU ne freine pas l'expediteur : sans pause, QEMU ne sert plus que
+        # le reseau et la VM n'avance plus. 40 000 trames/s depassent deja ce qu'elle traite.
+        if CARTE == "pcnet": time.sleep(0.005)
 flot = threading.Thread(target=inonder, daemon=True); flot.start()
 time.sleep(1)
 debut = time.time()
