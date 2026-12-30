@@ -130,14 +130,11 @@ static int resolve_mac(uint32_t dst, uint8_t mac[6]) {
     return 0;
 }
 
-int net_send_ip(uint32_t dst, uint8_t proto, const uint8_t *payload, uint32_t len) {
+static int send_ip_to(const uint8_t *mac, uint32_t dst, uint8_t proto, const uint8_t *payload, uint32_t len) {
     static uint16_t ident;
-    uint8_t mac[6];
     static uint8_t pkt[1500];
 
     if (len > 1480) return -2;
-    if (!resolve_mac(dst, mac)) return -1;          /* ARP en cours : reessayer */
-
     pkt[0] = 0x45; pkt[1] = 0;
     wr16(pkt + 2, (uint16_t)(20 + len));
     wr16(pkt + 4, ++ident);
@@ -149,6 +146,13 @@ int net_send_ip(uint32_t dst, uint8_t proto, const uint8_t *payload, uint32_t le
     wr16(pkt + 10, csum_fin(csum_add(0, pkt, 20)));
     memcpy(pkt + 20, payload, len);
     return send_eth(mac, 0x0800, pkt, 20 + len);
+}
+
+int net_send_ip(uint32_t dst, uint8_t proto, const uint8_t *payload, uint32_t len) {
+    uint8_t mac[6];
+    if (len > 1480) return -2;
+    if (!resolve_mac(dst, mac)) return -1;          /* ARP en cours : reessayer */
+    return send_ip_to(mac, dst, proto, payload, len);
 }
 
 /* --- ICMP --- */
@@ -168,7 +172,7 @@ int net_icmp_echo(uint32_t dst, uint16_t id, uint16_t seq) {
     return net_send_ip(dst, 1, m, sizeof(m));
 }
 
-static void icmp_rx(uint32_t src, int unicast, const uint8_t *d, uint32_t n) {
+static void icmp_rx(const uint8_t *smac, uint32_t src, int unicast, const uint8_t *d, uint32_t n) {
     if (n < 8 || csum_fin(csum_add(0, d, n)) != 0) return;
 
     if (d[0] == 8 && d[1] == 0 && unicast) {        /* echo request : on repond (jamais en diffusion) */
@@ -178,7 +182,8 @@ static void icmp_rx(uint32_t src, int unicast, const uint8_t *d, uint32_t n) {
         reply[0] = 0;
         wr16(reply + 2, 0);
         wr16(reply + 2, csum_fin(csum_add(0, reply, n)));
-        net_send_ip(src, 1, reply, n);
+        /* a l'expediteur de la trame : une source forgee ne doit pas provoquer de requete ARP */
+        if (!(smac[0] & 1)) send_ip_to(smac, src, 1, reply, n);
     } else if (d[0] == 0 && d[1] == 0 && ping.waiting && src == ping.dst &&
                rd16(d + 4) == ping.id && rd16(d + 6) == ping.seq) {
         ping.got = 1;
@@ -227,7 +232,7 @@ static void udp_rx(uint32_t src, uint32_t dst, int unicast, const uint8_t *d, ui
     }
 }
 
-static void ip_rx(const uint8_t *p, uint32_t n) {
+static void ip_rx(const uint8_t *smac, const uint8_t *p, uint32_t n) {
     if (n < 20 || (p[0] >> 4) != 4) return;
     uint32_t hl = (uint32_t)(p[0] & 15) * 4;
     if (hl < 20 || hl > n) return;
@@ -245,7 +250,7 @@ static void ip_rx(const uint8_t *p, uint32_t n) {
 
     const uint8_t *pay = p + hl;
     uint32_t plen = total - hl;
-    if (p[9] == 1) icmp_rx(src, unicast, pay, plen);
+    if (p[9] == 1) icmp_rx(smac, src, unicast, pay, plen);
     else if (p[9] == 17) udp_rx(src, dst, unicast, pay, plen);
     else if (p[9] == 6 && unicast) tcp_rx(src, pay, plen);
 }
@@ -259,7 +264,7 @@ void net_rx(const uint8_t *f, uint32_t len) {
     if (memcmp(f, net_mac, 6) && memcmp(f, BCAST, 6)) return;       /* pas pour nous */
     uint16_t type = rd16(f + 12);
     if (type == 0x0806) arp_rx(f + 14, len - 14);
-    else if (type == 0x0800) ip_rx(f + 14, len - 14);
+    else if (type == 0x0800) ip_rx(f + 6, f + 14, len - 14);
 }
 
 /* --- DHCP (client) --- */
