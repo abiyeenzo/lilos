@@ -197,6 +197,11 @@ int fs_chdir(const char *name, uint32_t uid) {
 
 const char *fs_cwd(void) { return cwd; }
 
+void fs_set_cwd(const char *path) {
+    strncpy(cwd, path, sizeof(cwd) - 1);
+    cwd[sizeof(cwd) - 1] = 0;
+}
+
 /* Nom court si path est directement dans dir, NULL sinon. */
 const char *fs_child(const char *dir, const char *path) {
     size_t n = strlen(dir);

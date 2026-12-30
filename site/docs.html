@@ -118,7 +118,9 @@ lancer bonjour</code></pre>
 <tr><td>droits</td><td>chmod</td><td>droits d&#x27;un fichier : droits &lt;fichier&gt; &lt;PA&gt;</td></tr>
 <tr><td>proprietaire <span class="tag-root">root</span></td><td>chown</td><td>change le propriétaire : proprietaire &lt;f&gt; &lt;nom&gt;</td></tr>
 <tr><td>programmes</td><td>programs</td><td>liste les programmes utilisateur</td></tr>
-<tr><td>lancer</td><td>run</td><td>lance un programme en mode utilisateur : lancer &lt;nom&gt; [args]</td></tr>
+<tr><td>lancer</td><td>run</td><td>lance un programme en mode utilisateur : lancer &lt;nom&gt; [args] [&amp;]</td></tr>
+<tr><td>processus</td><td>ps</td><td>liste les processus</td></tr>
+<tr><td>tuer</td><td>kill</td><td>arrête un processus : tuer &lt;numéro&gt;</td></tr>
 <tr><td>reseau</td><td>net</td><td>état du réseau : reseau [config &lt;ip&gt; &lt;passerelle&gt; &lt;dns&gt; | dhcp]</td></tr>
 <tr><td>ping</td><td></td><td>ping &lt;adresse ou nom&gt;</td></tr>
 <tr><td>dns</td><td>resoudre</td><td>résout un nom : dns &lt;nom&gt;</td></tr>
@@ -144,7 +146,11 @@ lancer bonjour</code></pre>
 lancer noter a.txt salut
 lancer lire a.txt
 lancer noyau            # tente de lire le noyau : le processus est tué
-lancer boucle           # boucle infinie : Ctrl+C l'arrête</code></pre>
+lancer boucle           # boucle infinie : Ctrl+C l'arrête
+lancer metronome tic 20 &amp;   # en arrière-plan
+processus               # numéro, compte et état de chacun
+tuer 4                  # arrête le processus 4</code></pre>
+        <p>Six processus au plus tournent en même temps, dont quatre hors root. Ils s'arrêtent à la fin de la session.</p>
         <p>Pour écrire le vôtre : copiez <code>user/bonjour.c</code>, ajoutez le nom à <code>USER_PROGS</code> dans le <code>Makefile</code> et à <code>kernel/programs.c</code>. Voir le <a href="https://github.com/abiyeenzo/lilos/blob/main/CONTRIBUTING.md">guide de contribution</a>.</p>
       </section>
 

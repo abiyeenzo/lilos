@@ -23,5 +23,5 @@ void timer_sleep_ms(uint32_t ms) {
     uint32_t wait = (ms * TIMER_HZ + 999) / 1000;
     uint32_t start = ticks;
     while ((uint32_t)(ticks - start) < wait)
-        __asm__ volatile ("hlt");
+        if (!user_yield()) __asm__ volatile ("hlt");
 }

@@ -98,7 +98,11 @@ lancer bonjour</code></pre>
 lancer noter a.txt salut
 lancer lire a.txt
 lancer noyau            # tente de lire le noyau : le processus est tué
-lancer boucle           # boucle infinie : Ctrl+C l'arrête</code></pre>
+lancer boucle           # boucle infinie : Ctrl+C l'arrête
+lancer metronome tic 20 &amp;   # en arrière-plan
+processus               # numéro, compte et état de chacun
+tuer 4                  # arrête le processus 4</code></pre>
+        <p>Six processus au plus tournent en même temps, dont quatre hors root. Ils s'arrêtent à la fin de la session.</p>
         <p>Pour écrire le vôtre : copiez <code>user/bonjour.c</code>, ajoutez le nom à <code>USER_PROGS</code> dans le <code>Makefile</code> et à <code>kernel/programs.c</code>. Voir le <a href="https://github.com/abiyeenzo/lilos/blob/main/CONTRIBUTING.md">guide de contribution</a>.</p>
       </section>
 

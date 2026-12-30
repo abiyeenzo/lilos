@@ -14,6 +14,7 @@ LilOS est un système d'exploitation pédagogique. Il n'a pas été audité et n
 - **Isolation noyau et processus** : chaque processus a son espace d'adressage. Les pages du noyau ne sont jamais accessibles en ring 3. Les pointeurs reçus par les appels système sont validés. SMEP empêche le noyau d'exécuter des pages utilisateur.
 - **W^X** : le code est en lecture seule, les données, la pile et le heap ne sont pas exécutables (NX, si le processeur le permet).
 - **Pile** : page de garde, sondes de pile (`-fstack-clash-protection`), double fault sur pile dédiée.
+- **Ordonnanceur** : un processus n'est préempté qu'en ring 3, jamais dans le noyau. Chacun a sa pile noyau. Un utilisateur n'arrête que ses propres processus, les comptes autres que root se partagent 4 places sur 6, et la fin d'une session arrête tout ce qui y a été lancé. Un programme en arrière-plan ne lit pas le clavier.
 - **Registres** : x87 et MMX sont désactivés en ring 3, leurs registres ne peuvent pas transporter de données d'un processus à l'autre.
 - **Terminal** : les textes des fichiers et des programmes sont filtrés avant affichage (caractères de contrôle C0 et C1).
 - **Heap** : en-têtes avec magic, pointeurs et double libération détectés.
@@ -36,7 +37,7 @@ LilOS est un système d'exploitation pédagogique. Il n'a pas été audité et n
 ## Limites connues
 
 - Le disque de données n'est pas chiffré : qui a le disque peut lire les fichiers et tenter de deviner les mots de passe à partir de leurs empreintes.
-- L'aléa des adresses ne couvre que la pile des programmes : leur code et le noyau sont à des adresses fixes. Les programmes utilisateur n'ont pas de canari. Un seul processus à la fois, pas d'ordonnanceur.
+- L'aléa des adresses ne couvre que la pile des programmes : leur code et le noyau sont à des adresses fixes. Les programmes utilisateur n'ont pas de canari.
 - L'entropie (sels, identifiants DNS) vient du compteur de cycles et des ticks : suffisante pour des valeurs distinctes, pas pour de la cryptographie forte.
 - L'ARP n'authentifie pas : un attaquant sur le même réseau local peut répondre à une requête légitime avant la bonne machine.
 - DNS en clair, sans DNSSEC. Pas de TCP, donc pas de TLS.

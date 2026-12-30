@@ -17,7 +17,7 @@ A 32-bit x86 operating system written from scratch: NASM bootloader, C kernel, u
 - **Boot**: BIOS boot sector, LBA kernel loading, A20, protected mode. Boots from disk, CD or USB stick.
 - **Kernel**: GDT, IDT, PIC, 100 Hz timer, AZERTY keyboard, VGA text with accents, serial port, checked heap, files and directories with owners and permissions, full-screen text editor (`edit`), kept on a dedicated ATA disk.
 - **Memory**: PAE paging, W^X (read-only code, NX data), SMEP, stack guard page, double fault on its own stack, `-fstack-clash-protection`.
-- **User mode**: ring 3 processes in their own address space, system calls through `int 0x80`, validated pointers, Ctrl+C. A process that touches the kernel is killed and the system carries on.
+- **User mode**: ring 3 processes in their own address space, system calls through `int 0x80`, validated pointers, Ctrl+C, preemptive scheduler and background programs (`run <name> &`, `ps`, `kill`). A process that touches the kernel is killed and the system carries on.
 - **Accounts**: `root` and regular users, salted passwords (iterated SHA-256), growing delay after failed logins, `su`, file permissions.
 - **Network**: RTL8139 driver, ARP, IPv4, ICMP (ping), UDP, DNS and DHCP clients. No TCP or IPv6 yet.
 
@@ -53,6 +53,8 @@ chmod notes.txt 60       # read and write for the owner only
 programs                 # built-in user programs
 run bonjour              # runs in ring 3
 run noyau                # tries to read the kernel: the process is killed
+run metronome tic 20 &   # in the background, the shell stays available
+ps                       # list processes, kill <number> stops one
 ping 10.0.2.2            # gateway
 dns example.com
 ```
@@ -86,7 +88,7 @@ Système d'exploitation x86 32 bits écrit de zéro, en français : bootloader N
 - **Démarrage** : secteur de boot BIOS, lecture du noyau par LBA, A20, mode protégé.
 - **Noyau** : GDT, IDT, PIC, timer 100 Hz, clavier AZERTY (AltGr compris), VGA avec accents (UTF-8 vers CP437), port série, heap vérifié, fichiers et dossiers avec propriétaires et droits, éditeur de texte plein écran (`editer`), conservés sur un disque ATA dédié.
 - **Mémoire** : paging PAE, W^X (code en lecture seule, données non exécutables via NX), SMEP, page de garde de pile, double fault sur pile dédiée, `-fstack-clash-protection`.
-- **Mode utilisateur** : processus en ring 3 avec leur propre espace d'adressage, appels système par `int 0x80`, pointeurs validés, Ctrl+C. Un processus qui touche au noyau est tué sans arrêter le système.
+- **Mode utilisateur** : processus en ring 3 avec leur propre espace d'adressage, appels système par `int 0x80`, pointeurs validés, Ctrl+C, ordonnanceur préemptif et programmes en arrière-plan (`lancer <nom> &`, `processus`, `tuer`). Un processus qui touche au noyau est tué sans arrêter le système.
 - **Multi-utilisateur** : comptes `root` et utilisateurs, mots de passe salés (SHA-256 itéré), connexion avec temporisation après un échec, `su`, droits sur les fichiers, commandes d'administration réservées à root.
 - **Réseau** : pilote RTL8139, ARP, IPv4, ICMP (ping), UDP, clients DNS et DHCP. Pas de TCP ni d'IPv6.
 - **Shell** : commandes en français (les noms anglais restent acceptés), historique, saisie accentuée.
@@ -127,6 +129,8 @@ droits notes.txt 60           # lecture et écriture pour le propriétaire seule
 programmes                    # programmes utilisateur embarqués
 lancer bonjour                # exécution en ring 3
 lancer noyau                  # tente de lire le noyau : le processus est tué
+lancer metronome tic 20 &     # en arrière-plan, le shell reste disponible
+processus                     # liste les processus, tuer <numéro> en arrête un
 ping 10.0.2.2                 # passerelle
 dns example.com
 ```

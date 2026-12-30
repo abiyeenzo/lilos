@@ -480,7 +480,7 @@ static void cmd_su(int argc, char **argv) {
 
 static void cmd_logout(int argc, char **argv) {
     (void)argc; (void)argv;
-    if (uid_depth > 0) uid_depth--;
+    if (uid_depth > 0) user_kill_level(uid_depth--);
     else logout_req = 1;
 }
 
@@ -524,6 +524,7 @@ static void cmd_deluser(int argc, char **argv) {
     uint32_t uid;
     for (int i = 0; users_find_uid(argv[1], &uid) && i <= uid_depth; i++)
         if (uid_stack[i] == uid && uid != 0) { kputs("suppression impossible (session ouverte)\n"); return; }
+    if (users_find_uid(argv[1], &uid) && uid != 0) user_kill_uid(uid);
     if (users_remove(argv[1])) kputs("suppression impossible (compte inconnu ou root)\n");
     else kputs("compte supprimé avec ses fichiers\n");
 }
@@ -553,11 +554,32 @@ static void cmd_programs(int argc, char **argv) {
 }
 
 static void cmd_run(int argc, char **argv) {
-    if (argc < 2) { kputs("usage : lancer <programme> [arguments]\n"); return; }
-    int st = user_run(argv[1], argc - 1, argv + 1, UID());
-    if (st == -1) kprintf("lancer : programme inconnu ou invalide : %s\n", argv[1]);
+    uint32_t pid;
+    int bg = argc > 2 && !strcmp(argv[argc - 1], "&");
+    if (bg) argc--;
+    if (argc < 2) { kputs("usage : lancer <programme> [arguments] [&]\n"); return; }
+    int st = user_run(argv[1], argc - 1, argv + 1, UID(), uid_depth, bg ? &pid : NULL);
+    if (bg && !st) kprintf("[%u] %s\n", pid, argv[1]);
+    else if (st == USER_NOSLOT) kputs("lancer : trop de processus (voir processus et tuer)\n");
+    else if (st == -1) kprintf("lancer : programme inconnu ou invalide : %s\n", argv[1]);
     else if (st == USER_KILLED) kputs("\nprocessus interrompu (Ctrl+C)\n");
     else if (st != 0 && st != USER_FAULTED) kprintf("(code de sortie %d)\n", st);
+}
+
+static void cmd_ps(int argc, char **argv) {
+    (void)argc; (void)argv;
+    struct proc_info p;
+    int n = 0;
+    for (; user_list(n, &p); n++)
+        kprintf("  %5u  %-10s %-16s %s\n", p.pid, users_name(p.uid), p.name, p.state);
+    kprintf("%d processus\n", n);
+}
+
+static void cmd_kill(int argc, char **argv) {
+    int32_t pid;
+    if (argc < 2 || parse_int(argv[1], &pid) || pid < 1) { kputs("usage : tuer <numéro>\n"); return; }
+    int r = user_kill((uint32_t)pid, UID());
+    if (r) kputs(r == -2 ? "permission refusée\n" : "processus introuvable\n");
 }
 
 /* --- fichiers en RAM et calculatrice --- */
@@ -846,7 +868,9 @@ static const struct command commands[] = {
     { "droits", "chmod", "droits d'un fichier : droits <fichier> <PA>", cmd_chmod, 0 },
     { "proprietaire", "chown", "change le propriétaire : proprietaire <f> <nom>", cmd_chown, 1 },
     { "programmes", "programs", "liste les programmes utilisateur", cmd_programs, 0 },
-    { "lancer", "run", "lance un programme en mode utilisateur : lancer <nom> [args]", cmd_run, 0 },
+    { "lancer", "run", "lance un programme en mode utilisateur : lancer <nom> [args] [&]", cmd_run, 0 },
+    { "processus", "ps", "liste les processus", cmd_ps, 0 },
+    { "tuer", "kill", "arrête un processus : tuer <numéro>", cmd_kill, 0 },
     { "reseau", "net", "état du réseau : reseau [config <ip> <passerelle> <dns> | dhcp]", cmd_net, 0 },
     { "ping", NULL, "ping <adresse ou nom>", cmd_ping, 0 },
     { "dns", "resoudre", "résout un nom : dns <nom>", cmd_dns, 0 },
@@ -890,6 +914,7 @@ void shell_run(uint32_t uid) {
     memset(history, 0, sizeof(history));
 
     while (!logout_req) {
+        user_reap();
         sync_disk();
         prompt();
         readline(line);
@@ -899,6 +924,7 @@ void shell_run(uint32_t uid) {
         hist_count++;
         execute(line);
     }
+    user_kill_level(0);
     sync_disk();
     vga_set_default(7, 0);
     kputc('\n');

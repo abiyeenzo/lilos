@@ -2,8 +2,10 @@
 
 /* Processus en mode utilisateur (ring 3).
  *
- * Un seul processus a la fois (pas d'ordonnanceur) : le shell le lance et
- * attend sa fin. Chaque processus a son propre espace d'adressage PAE :
+ * Plusieurs processus et le shell se partagent le processeur. Un processus est
+ * preempte au tick du timer, mais seulement en ring 3 : le noyau ne l'est jamais,
+ * il ne cede la main qu'en attendant (clavier, sommeil). Chaque processus a sa
+ * pile noyau et son propre espace d'adressage PAE :
  * le noyau (identite 0-32 Mo, jamais accessible en ring 3) et une fenetre
  * utilisateur de 1 Mo a 0x40000000 faite de pages tirees d'un pool.
  *   code (lecture + execution), donnees et pile (ecriture, non executable) */
@@ -26,8 +28,8 @@ struct program { const char *name; const uint8_t *start, *end; };
 extern const struct program programs[];
 extern const int program_count;
 
-extern uint32_t user_enter(uint32_t eip, uint32_t esp);
-extern void user_return(int status);
+extern void context_switch(uint32_t *save_esp, uint32_t next_esp);
+extern void user_start(void);
 
 /* --- pool de pages physiques (16-32 Mo) --- */
 
@@ -50,34 +52,126 @@ static void frame_free(uint32_t phys) {
     frame_map[i / 8] &= (uint8_t)~(1u << (i % 8));
 }
 
-/* --- etat du processus courant --- */
+/* --- processus et ordonnanceur --- */
 
-static struct {
-    int      active;
-    uint32_t pid, uid;
-    char     name[16];
+#define MAX_PROCS   6
+#define USER_PROCS  4                   /* au plus, hors root */
+#define KSTACK      8192
+
+static uint32_t irq_save(void) {
+    uint32_t f;
+    __asm__ volatile ("pushfl; popl %0; cli" : "=r"(f) : : "memory");
+    return f;
+}
+
+static void irq_restore(uint32_t f) {
+    if (f & 0x200) __asm__ volatile ("sti" : : : "memory");
+}
+
+struct proc {
+    int      used, done, killed, status, level;
+    uint32_t pid, uid, wake, cr3, kesp;
+    char     name[16], cwd[FS_PATH_MAX];
     uint64_t *pt;
     uint32_t frames[MAX_FRAMES];
     int      nframes;
-} cur;
+};
 
-static uint32_t next_pid = 1;
-static volatile int ctrlc;
+static struct proc procs[MAX_PROCS];
+static uint8_t kstacks[MAX_PROCS][KSTACK] __attribute__((aligned(16)));
+static struct proc *cur;                /* NULL : le shell */
+static struct proc *fg;                 /* au premier plan : le shell attend sa fin */
+static uint32_t shell_esp, next_pid = 1;
 
-int user_running(void) { return cur.active; }
-void user_ctrlc(void) { if (cur.active) ctrlc = 1; }
+static uint32_t kstack_top(const struct proc *p) {
+    return (uint32_t)kstacks[p - procs] + KSTACK;
+}
 
-int user_kill_pending(void) {
-    if (ctrlc && cur.active) {
-        ctrlc = 0;
+static int runnable(const struct proc *p) {
+    if (!p) return !fg || fg->done;
+    return p->used && !p->done && (p->killed || (int32_t)(timer_ticks() - p->wake) >= 0);
+}
+
+/* Cede la main au suivant qui peut tourner. Retourne 0 s'il n'y en a pas. */
+int user_yield(void) {
+    uint32_t f = irq_save();
+    int from = cur ? (int)(cur - procs) + 1 : 0, found = 0;     /* 0 : le shell */
+    struct proc *next = NULL;
+    for (int i = 1; i <= MAX_PROCS && !found; i++) {
+        int k = (from + i) % (MAX_PROCS + 1);
+        next = k ? &procs[k - 1] : NULL;
+        found = runnable(next);
+    }
+    if (found) {
+        uint32_t *save = cur ? &cur->kesp : &shell_esp;
+        cur = next;
+        if (next) tss_set_esp0(kstack_top(next));
+        __asm__ volatile ("mov %0, %%cr3" : : "r"(next ? next->cr3 : (uint32_t)paging_kernel_pdpt()) : "memory");
+        context_switch(save, next ? next->kesp : shell_esp);
+    }
+    irq_restore(f);
+    return found;
+}
+
+int user_running(void) { return fg && !fg->done; }
+void user_ctrlc(void) { if (user_running()) fg->killed = 1; }
+int user_kill_pending(void) { return cur && cur->killed; }
+
+void user_abort(int status) {
+    cur->status = status;
+    cur->done = 1;
+    for (;;)
+        if (!user_yield()) __asm__ volatile ("sti; hlt");
+}
+
+static void proc_free(struct proc *p) {
+    for (int i = 0; i < p->nframes; i++) frame_free(p->frames[i]);
+    memset(p, 0, sizeof(*p));
+}
+
+/* Les fonctions suivantes sont appelees par le shell : aucun processus ne tourne,
+ * tous sont arretes en ring 3 ou dans une attente, sans rien tenir du noyau. */
+
+void user_reap(void) {
+    for (struct proc *p = procs; p < procs + MAX_PROCS; p++) {
+        if (!p->used || !p->done) continue;
+        if (p->status == USER_FAULTED) kprintf("[%u] %s tué\n", p->pid, p->name);
+        else kprintf("[%u] %s terminé (code %d)\n", p->pid, p->name, p->status);
+        proc_free(p);
+    }
+}
+
+int user_kill(uint32_t pid, uint32_t uid) {
+    for (struct proc *p = procs; p < procs + MAX_PROCS; p++) {
+        if (!p->used || p->pid != pid) continue;
+        if (uid != 0 && p->uid != uid) return -2;
+        proc_free(p);
+        return 0;
+    }
+    return -1;
+}
+
+/* Fin d'une session (ou d'un su) : rien de ce qui y a ete lance ne survit. */
+void user_kill_level(int level) {
+    for (struct proc *p = procs; p < procs + MAX_PROCS; p++)
+        if (p->used && p->level >= level) proc_free(p);
+}
+
+void user_kill_uid(uint32_t uid) {
+    for (struct proc *p = procs; p < procs + MAX_PROCS; p++)
+        if (p->used && p->uid == uid) proc_free(p);
+}
+
+int user_list(int i, struct proc_info *out) {
+    for (struct proc *p = procs; p < procs + MAX_PROCS; p++) {
+        if (!p->used || i-- > 0) continue;
+        out->pid = p->pid;
+        out->uid = p->uid;
+        out->name = p->name;
+        out->state = p->done ? "terminé" : runnable(p) ? "prêt" : "en attente";
         return 1;
     }
     return 0;
-}
-
-void user_abort(int status) {
-    user_return(status);
-    for (;;) ;
 }
 
 int user_program_count(void) { return program_count; }
@@ -86,12 +180,12 @@ const char *user_program_name(int i) { return programs[i].name; }
 /* --- validation des pointeurs utilisateur --- */
 
 static int uptr_ok(uint32_t addr, uint32_t len, int write) {
-    if (!cur.active) return 0;
+    if (!cur) return 0;
     if (len == 0) return 1;
     uint32_t last = addr + len - 1;
     if (addr < USER_BASE || last < addr || last >= USER_END) return 0;
     for (uint32_t pg = (addr - USER_BASE) >> 12; pg <= (last - USER_BASE) >> 12; pg++) {
-        uint64_t e = cur.pt[pg];
+        uint64_t e = cur->pt[pg];
         if (!(e & P_PRESENT) || !(e & P_USER)) return 0;
         if (write && !(e & P_RW)) return 0;
     }
@@ -121,13 +215,9 @@ static uint32_t take(uint32_t *list, int *n) {
     return f;
 }
 
-static void release_all(void) {
-    for (int i = 0; i < cur.nframes; i++) frame_free(cur.frames[i]);
-    cur.nframes = 0;
-}
-
-int user_run(const char *prog, int argc, char **argv, uint32_t uid) {
-    if (cur.active) return -1;
+/* Au premier plan, attend la fin et retourne le code de sortie. En arriere-plan,
+ * retourne 0 et le numero du processus dans *bg. */
+int user_run(const char *prog, int argc, char **argv, uint32_t uid, int level, uint32_t *bg) {
     const struct program *p = find_program(prog);
     if (!p) return -1;
 
@@ -141,11 +231,18 @@ int user_run(const char *prog, int argc, char **argv, uint32_t uid) {
     for (int i = 0; i < argc; i++)
         if (strlen(argv[i]) >= ARG_LEN) return -1;
 
-    memset(&cur, 0, sizeof(cur));
-    uint32_t pdpt = take(cur.frames, &cur.nframes);
-    uint32_t pd = take(cur.frames, &cur.nframes);
-    uint32_t pt = take(cur.frames, &cur.nframes);
-    if (!pdpt || !pd || !pt) { release_all(); return -1; }
+    struct proc *q = NULL;
+    int others = 0;
+    for (struct proc *k = procs; k < procs + MAX_PROCS; k++) {
+        if (!k->used) q = k;
+        else others += k->uid != 0;
+    }
+    if (!q || (uid != 0 && others >= USER_PROCS)) return USER_NOSLOT;
+    memset(q, 0, sizeof(*q));
+    uint32_t pdpt = take(q->frames, &q->nframes);
+    uint32_t pd = take(q->frames, &q->nframes);
+    uint32_t pt = take(q->frames, &q->nframes);
+    if (!pdpt || !pd || !pt) { proc_free(q); return -1; }
 
     uint64_t nx = paging_nx_on() ? P_NX : 0;
     uint64_t *ptab = (uint64_t *)pt;
@@ -161,8 +258,8 @@ int user_run(const char *prog, int argc, char **argv, uint32_t uid) {
     uint32_t stack_page = npages + 1 + rnd[0] % room;
 
     for (uint32_t i = 0; i < npages; i++) {
-        uint32_t f = take(cur.frames, &cur.nframes);
-        if (!f) { release_all(); return -1; }
+        uint32_t f = take(q->frames, &q->nframes);
+        if (!f) { proc_free(q); return -1; }
         uint32_t off = i * 4096;
         if (off < h->data_end) {
             uint32_t n = h->data_end - off;
@@ -172,8 +269,8 @@ int user_run(const char *prog, int argc, char **argv, uint32_t uid) {
                                  : ((uint64_t)f | P_PRESENT | P_USER | P_RW | nx);
     }
     for (uint32_t i = 0; i < STACK_PAGES; i++) {
-        uint32_t f = take(cur.frames, &cur.nframes);
-        if (!f) { release_all(); return -1; }
+        uint32_t f = take(q->frames, &q->nframes);
+        if (!f) { proc_free(q); return -1; }
         ptab[stack_page + i] =
             (uint64_t)f | P_PRESENT | P_USER | P_RW | nx;
         stack_top_frame = f;
@@ -202,20 +299,32 @@ int user_run(const char *prog, int argc, char **argv, uint32_t uid) {
     ((uint64_t *)pdpt)[0] = (uint64_t)paging_kernel_pd() | P_PRESENT;
     ((uint64_t *)pdpt)[1] = (uint64_t)pd | P_PRESENT;
 
-    cur.pt = ptab;
-    cur.pid = next_pid++;
-    cur.uid = uid;
-    strncpy(cur.name, prog, sizeof(cur.name) - 1);
-    ctrlc = 0;
-    cur.active = 1;
+    q->pt = ptab;
+    q->cr3 = pdpt;
+    q->pid = next_pid++;
+    q->uid = uid;
+    q->level = level;
+    q->wake = timer_ticks();
+    strncpy(q->name, prog, sizeof(q->name) - 1);
+    strncpy(q->cwd, fs_cwd(), sizeof(q->cwd) - 1);
 
-    __asm__ volatile ("mov %0, %%cr3" : : "r"(pdpt) : "memory");
-    int status = (int)user_enter(USER_BASE + h->entry, sp);
-    __asm__ volatile ("mov %0, %%cr3" : : "r"(paging_kernel_pdpt()) : "memory");
-    __asm__ volatile ("sti");
+    /* pile noyau de depart : contexte pour context_switch, puis cadre iret */
+    uint32_t frame[11] = { 2, 0, 0, 0, 0, (uint32_t)user_start,
+                           USER_BASE + h->entry, 0x1B, 0x202, sp, 0x23 };
+    q->kesp = kstack_top(q) - sizeof(frame);
+    memcpy((void *)q->kesp, frame, sizeof(frame));
+    q->used = 1;
 
-    cur.active = 0;
-    release_all();
+    if (bg) {
+        *bg = q->pid;
+        return 0;
+    }
+    fg = q;
+    while (!q->done)
+        if (!user_yield()) __asm__ volatile ("sti; hlt");
+    fg = NULL;
+    int status = q->status;
+    proc_free(q);
     return status;
 }
 
@@ -226,7 +335,7 @@ void user_fault(struct regs *r) {
     if (r->int_no == 14)
         __asm__ volatile ("mov %%cr2, %0" : "=r"(cr2));
     vga_set_color(12, 0);
-    kprintf("\nprocessus %s (pid %u) tué : %s", cur.name, cur.pid, exc_name(r->int_no));
+    kprintf("\nprocessus %s (pid %u) tué : %s", cur->name, cur->pid, exc_name(r->int_no));
     if (r->int_no == 14) kprintf(" à l'adresse %08x", cr2);
     kprintf(" (eip=%08x)\n", r->eip);
     vga_reset_color();
@@ -262,13 +371,17 @@ static int32_t sys_read_line(uint32_t buf, uint32_t len) {
 void syscall_dispatch(struct regs *r) {
     uint32_t a = r->ebx, b = r->ecx, c = r->edx, d = r->esi;
     int32_t ret = -1;
-    char name[FS_PATH_MAX];
+    char name[FS_PATH_MAX], keep[FS_PATH_MAX];
 
-    if (!cur.active) { r->eax = (uint32_t)-1; return; }
+    if (!cur) { r->eax = (uint32_t)-1; return; }
 
     /* La porte d'interruption a coupe les interruptions. Sans elles le timer
      * n'avance plus et une attente (sleep) figerait la machine. */
     __asm__ volatile ("sti");
+
+    /* chemins relatifs au dossier d'ou le processus a ete lance */
+    strncpy(keep, fs_cwd(), sizeof(keep) - 1);
+    keep[sizeof(keep) - 1] = 0;
 
     switch (r->eax) {
     case 0:                                              /* exit(code) */
@@ -280,16 +393,18 @@ void syscall_dispatch(struct regs *r) {
         }
         break;
     case 2:                                              /* read(0, buf, len) : une ligne */
-        if (a == 0) ret = sys_read_line(b, c);
+        if (a == 0 && cur == fg) ret = sys_read_line(b, c);     /* le clavier est au premier plan */
         break;
-    case 3: ret = (int32_t)cur.uid; break;               /* getuid */
-    case 4: ret = (int32_t)cur.pid; break;               /* getpid */
+    case 3: ret = (int32_t)cur->uid; break;               /* getuid */
+    case 4: ret = (int32_t)cur->pid; break;               /* getpid */
     case 5: ret = (int32_t)timer_ticks(); break;         /* ticks */
     case 6: {                                            /* fread(nom, buf, len) */
         const uint8_t *data;
         uint32_t flen;
         if (copy_user_string(a, name, sizeof(name)) || !uptr_ok(b, c, 1)) break;
-        int e = fs_read(name, &data, &flen, cur.uid);
+        fs_set_cwd(cur->cwd);
+        int e = fs_read(name, &data, &flen, cur->uid);
+        fs_set_cwd(keep);
         if (e) { ret = e; break; }
         if (flen > c) flen = c;
         memcpy((void *)b, data, flen);
@@ -298,20 +413,25 @@ void syscall_dispatch(struct regs *r) {
     }
     case 7:                                              /* fwrite(nom, buf, len, ajout) */
         if (copy_user_string(a, name, sizeof(name)) || c > FS_FILE_MAX || !uptr_ok(b, c, 0)) break;
-        ret = fs_write(name, (const void *)b, c, d != 0, cur.uid);
+        fs_set_cwd(cur->cwd);
+        ret = fs_write(name, (const void *)b, c, d != 0, cur->uid);
+        fs_set_cwd(keep);
         if (ret == FS_OK) ret = (int32_t)c;
         break;
     case 8:                                              /* sleep(ms) */
         if (a > 10000) break;
-        for (uint32_t t = 0; t < a; t += 10) {
+        cur->wake = timer_ticks() + (a * TIMER_HZ + 999) / 1000;
+        while ((int32_t)(timer_ticks() - cur->wake) < 0) {
             if (user_kill_pending()) user_abort(USER_KILLED);
-            timer_sleep_ms(10);
+            if (!user_yield()) __asm__ volatile ("sti; hlt");
         }
         ret = 0;
         break;
     case 9:                                              /* unlink(nom) */
         if (copy_user_string(a, name, sizeof(name))) break;
-        ret = fs_remove(name, cur.uid);
+        fs_set_cwd(cur->cwd);
+        ret = fs_remove(name, cur->uid);
+        fs_set_cwd(keep);
         break;
     default:
         break;

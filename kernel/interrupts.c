@@ -132,6 +132,8 @@ static void irq_unmask(int irq) {
     outb(port, inb(port) & ~bit);
 }
 
+void tss_set_esp0(uint32_t esp) { tss_main.esp0 = esp; }
+
 void idt_init(void) {
     for (int i = 0; i < VECTORS; i++) {
         uint32_t base = isr_stub_table[i];
@@ -290,6 +292,8 @@ void isr_handler(struct regs *r) {
     outb(PIC1_CMD, 0x20);
 
     /* Ctrl+C : on ne tue que depuis le mode utilisateur (le noyau reste coherent) */
-    if ((r->cs & 3) && user_kill_pending())
-        user_abort(USER_KILLED);
+    if (r->cs & 3) {
+        if (user_kill_pending()) user_abort(USER_KILLED);
+        if (n == 32) user_yield();
+    }
 }

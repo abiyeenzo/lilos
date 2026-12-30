@@ -45,6 +45,7 @@ jobs:
         include:
           - { nom: base, commande: python3 tests/qemu_test.py build/lilos.img base }
           - { nom: fichiers, commande: python3 tests/qemu_test.py build/lilos.img fichiers }
+          - { nom: processus, commande: python3 tests/qemu_test.py build/lilos.img processus }
           - { nom: protections, commande: python3 tests/qemu_test.py build/lilos.img protections }
           - { nom: comptes, commande: python3 tests/qemu_test.py build/lilos.img comptes }
           - { nom: réseau, commande: python3 tests/qemu_test.py build/lilos.img reseau }
