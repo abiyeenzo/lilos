@@ -6,6 +6,8 @@
 
 static char big[64];
 static volatile int sink;
+extern char __bss_end[];
+int main(int argc, char **argv);
 
 static int atoi_(const char *s) { int v = 0; while (*s >= '0' && *s <= '9') v = v * 10 + (*s++ - '0'); return v; }
 
@@ -28,7 +30,7 @@ int main(int argc, char **argv) {
     switch (n) {
     case 0:  verdict(sys(SYS_WRITE, 1, 0x10000, 100, 0)); break;                 /* ecrire depuis le noyau */
     case 1:  verdict(sys(SYS_FREAD, (int)name, 0x10000, 100, 0)); break;         /* lire dans le noyau */
-    case 2:  verdict(sys(SYS_FREAD, (int)name, 0x400FFFF6, 100, 0)); break;      /* tampon a cheval sur la fin */
+    case 2:  verdict(sys(SYS_FREAD, (int)name, (((int)__bss_end + 4095) & ~4095) - 10, 100, 0)); break;   /* tampon a cheval sur la fin */
     case 3:  verdict(sys(SYS_WRITE, 1, (int)0xFFFFFFF0, 0x20, 0)); break;        /* debordement d'adresse */
     case 4:  verdict(sys(SYS_WRITE, 1, (int)big, 0x7FFFFFFF, 0)); break;         /* longueur enorme */
     case 5:  verdict(sys(SYS_FREAD, 0x10000, (int)big, 10, 0)); break;           /* nom dans le noyau */
@@ -37,7 +39,7 @@ int main(int argc, char **argv) {
     case 7:  verdict(sys(-1, 0, 0, 0, 0)); verdict(sys(1000, 0, 0, 0, 0)); verdict(sys((int)0x80000000, 0, 0, 0, 0)); break;
     case 8:  verdict(sys(SYS_READ, 0, (int)big, 1, 0)); break;                   /* lecture trop courte */
     case 9:  verdict(sys(SYS_READ, 1, (int)big, 10, 0)); break;                  /* mauvais descripteur */
-    case 10: verdict(sys(SYS_READ, 0, (int)0x40000100, 100, 0)); break;          /* ecrire dans son propre code */
+    case 10: verdict(sys(SYS_READ, 0, (int)main, 100, 0)); break;          /* ecrire dans son propre code */
     case 11: verdict(sys(SYS_FWRITE, (int)name, 0x10000, 100, 0)); break;        /* fwrite depuis le noyau */
     case 12: verdict(sys(SYS_SLEEP, 0x7FFFFFFF, 0, 0, 0)); break;
     case 13: verdict(sys(SYS_FWRITE, (int)name, (int)big, 0x7FFFFFFF, 0)); break;
@@ -52,7 +54,7 @@ int main(int argc, char **argv) {
     case 27: __asm__ volatile ("int $0x20"); break;                              /* IRQ simulee */
     case 28: __asm__ volatile ("int $0x0e"); break;                              /* page fault simule */
     case 29: __asm__ volatile ("int $3"); break;
-    case 30: __asm__ volatile ("ljmp $0x08, $0x40000000"); break;                /* saut vers le segment noyau */
+    case 30: __asm__ volatile ("ljmp $0x08, $main"); break;                /* saut vers le segment noyau */
     case 31: __asm__ volatile ("xorl %%edx, %%edx\n\tmovl $1, %%eax\n\txorl %%ecx, %%ecx\n\tdivl %%ecx" : : : "eax", "ecx", "edx"); break;  /* division par zero */
     case 32: __asm__ volatile ("ud2"); break;
     case 33: __asm__ volatile ("pushf; orl $0x100, (%%esp); popf" : : : "cc"); break;  /* trap flag */

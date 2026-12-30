@@ -179,7 +179,7 @@ sha256 <64 chiffres hexadécimaux>
 | `user/` | programmes du mode utilisateur et leur bibliothèque |
 | `tests/` | tests hôte, fuzzers et tests QEMU |
 
-Mémoire physique : `0x7C00` bootloader, `0x10000` noyau, `0x90000` sommet de la pile, `0x100000` à `0x1000000` heap, `0x1000000` à `0x2000000` pages des processus. Les processus voient `0x40000000` à `0x40100000`.
+Mémoire physique : `0x7C00` bootloader, `0x10000` noyau, `0x90000` sommet de la pile, `0x100000` à `0x1000000` heap, `0x1000000` à `0x2000000` pages des processus. Chaque processus voit 2 Mo placés au hasard entre `0x40000000` et `0x80000000`.
 
 ### Tests
 

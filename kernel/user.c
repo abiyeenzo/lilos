@@ -7,7 +7,8 @@
  * il ne cede la main qu'en attendant (clavier, sommeil). Chaque processus a sa
  * pile noyau et son propre espace d'adressage PAE :
  * le noyau (identite 0-32 Mo, jamais accessible en ring 3) et une fenetre
- * utilisateur de 1 Mo a 0x40000000 faite de pages tirees d'un pool.
+ * utilisateur de 2 Mo faite de pages tirees d'un pool. La fenetre est placee au
+ * hasard entre 0x40000000 et 0x80000000, l'image et la pile au hasard dedans.
  *   code (lecture + execution), donnees et pile (ecriture, non executable) */
 
 #define P_PRESENT 1ull
@@ -20,9 +21,13 @@
 #define STACK_PAGES    16u
 #define ARG_MAX        8
 #define ARG_LEN        64
+#define WIN_BASE       0x40000000u
+#define WIN_PAGES      512u
+#define WIN_SIZE       (WIN_PAGES * 4096)
+#define R_386_RELATIVE 8u
 #define MAX_FRAMES     (3 + 64 + STACK_PAGES)
 
-struct uhdr { uint32_t magic, entry, text_end, data_end, bss_end; };
+struct uhdr { uint32_t magic, entry, text_end, data_end, bss_end, rel, rel_end; };
 
 struct program { const char *name; const uint8_t *start, *end; };
 extern const struct program programs[];
@@ -73,6 +78,7 @@ struct proc {
     uint32_t pid, uid, wake, cr3, kesp;
     char     name[16], cwd[FS_PATH_MAX];
     uint64_t *pt;
+    uint32_t win;                       /* adresse de la fenetre */
     uint32_t frames[MAX_FRAMES];
     int      nframes;
 };
@@ -183,8 +189,8 @@ static int uptr_ok(uint32_t addr, uint32_t len, int write) {
     if (!cur) return 0;
     if (len == 0) return 1;
     uint32_t last = addr + len - 1;
-    if (addr < USER_BASE || last < addr || last >= USER_END) return 0;
-    for (uint32_t pg = (addr - USER_BASE) >> 12; pg <= (last - USER_BASE) >> 12; pg++) {
+    if (addr < cur->win || last < addr || last >= cur->win + WIN_SIZE) return 0;
+    for (uint32_t pg = (addr - cur->win) >> 12; pg <= (last - cur->win) >> 12; pg++) {
         uint64_t e = cur->pt[pg];
         if (!(e & P_PRESENT) || !(e & P_USER)) return 0;
         if (write && !(e & P_RW)) return 0;
@@ -213,6 +219,26 @@ static uint32_t take(uint32_t *list, int *n) {
     uint32_t f = frame_alloc();
     if (f) list[(*n)++] = f;
     return f;
+}
+
+/* Ajoute l'adresse de chargement aux mots designes par .rel.dyn. Les pages de
+ * l'image suivent les trois tables dans q->frames. */
+static int relocate(struct proc *q, const struct program *p, uint32_t load) {
+    const struct uhdr *h = (const struct uhdr *)p->start;
+    if (h->rel > h->rel_end || h->rel_end > h->text_end || (h->rel_end - h->rel) % 8) return -1;
+    for (uint32_t r = h->rel; r < h->rel_end; r += 8) {
+        uint32_t e[2], v = 0;
+        memcpy(e, p->start + r, sizeof(e));
+        if (e[1] != R_386_RELATIVE || e[0] < sizeof(*h) || e[0] > h->data_end - 4) return -1;
+        uint8_t *at[4];
+        for (uint32_t i = 0; i < 4; i++) {
+            at[i] = (uint8_t *)(q->frames[3 + (e[0] + i) / 4096] + (e[0] + i) % 4096);
+            v |= (uint32_t)*at[i] << (8 * i);
+        }
+        v += load;
+        for (uint32_t i = 0; i < 4; i++) *at[i] = (uint8_t)(v >> (8 * i));
+    }
+    return 0;
 }
 
 /* Au premier plan, attend la fin et retourne le code de sortie. En arriere-plan,
@@ -250,12 +276,19 @@ int user_run(const char *prog, int argc, char **argv, uint32_t uid, int level, u
     uint32_t text_pages = h->text_end / 4096;
     uint32_t stack_top_frame = 0;
 
-    /* pile a une adresse differente a chaque lancement, separee de l'image par
-     * au moins une page absente */
-    uint32_t rnd[2];
+    /* image et pile dans un ordre et a des adresses tires au hasard, separees
+     * par au moins une page absente */
+    uint32_t rnd[5];
     random_bytes((uint8_t *)rnd, sizeof(rnd));
-    uint32_t room = (USER_END - USER_BASE) / 4096 - STACK_PAGES - npages;
-    uint32_t stack_page = npages + 1 + rnd[0] % room;
+    uint32_t slack = WIN_PAGES - STACK_PAGES - npages - 1;
+    uint32_t lo = rnd[0] % (slack + 1), hi = rnd[1] % (slack + 1);
+    if (lo > hi) { uint32_t t = lo; lo = hi; hi = t; }
+    int stack_first = rnd[2] & 1;
+    uint32_t stack_page = stack_first ? lo : hi + npages + 1;
+    uint32_t image_page = stack_first ? hi + STACK_PAGES + 1 : lo;
+    uint32_t slot = rnd[3] % 512;
+    q->win = WIN_BASE + slot * WIN_SIZE;
+    uint32_t load = q->win + image_page * 4096;
 
     for (uint32_t i = 0; i < npages; i++) {
         uint32_t f = take(q->frames, &q->nframes);
@@ -265,9 +298,10 @@ int user_run(const char *prog, int argc, char **argv, uint32_t uid, int level, u
             uint32_t n = h->data_end - off;
             memcpy((void *)f, p->start + off, n > 4096 ? 4096 : n);
         }
-        ptab[i] = i < text_pages ? ((uint64_t)f | P_PRESENT | P_USER)
+        ptab[image_page + i] = i < text_pages ? ((uint64_t)f | P_PRESENT | P_USER)
                                  : ((uint64_t)f | P_PRESENT | P_USER | P_RW | nx);
     }
+    if (relocate(q, p, load) < 0) { proc_free(q); return -1; }
     for (uint32_t i = 0; i < STACK_PAGES; i++) {
         uint32_t f = take(q->frames, &q->nframes);
         if (!f) { proc_free(q); return -1; }
@@ -277,8 +311,8 @@ int user_run(const char *prog, int argc, char **argv, uint32_t uid, int level, u
     }
 
     /* arguments : [argc][argv...][NULL] puis les chaines, au sommet de la pile */
-    uint32_t base_virt = USER_BASE + (stack_page + STACK_PAGES - 1) * 4096;
-    uint32_t sp = base_virt + 4096 - (rnd[1] & 0x7F0);
+    uint32_t base_virt = q->win + (stack_page + STACK_PAGES - 1) * 4096;
+    uint32_t sp = base_virt + 4096 - (rnd[4] & 0x7F0);
     uint32_t ptrs[ARG_MAX];
     for (int i = argc - 1; i >= 0; i--) {
         uint32_t l = (uint32_t)strlen(argv[i]) + 1;
@@ -295,7 +329,7 @@ int user_run(const char *prog, int argc, char **argv, uint32_t uid, int level, u
     sp &= ~15u;
     memcpy((void *)(stack_top_frame + (sp - base_virt)), words, nw * 4);
 
-    ((uint64_t *)pd)[0] = (uint64_t)pt | P_PRESENT | P_RW | P_USER;
+    ((uint64_t *)pd)[slot] = (uint64_t)pt | P_PRESENT | P_RW | P_USER;
     ((uint64_t *)pdpt)[0] = (uint64_t)paging_kernel_pd() | P_PRESENT;
     ((uint64_t *)pdpt)[1] = (uint64_t)pd | P_PRESENT;
 
@@ -310,7 +344,7 @@ int user_run(const char *prog, int argc, char **argv, uint32_t uid, int level, u
 
     /* pile noyau de depart : contexte pour context_switch, puis cadre iret */
     uint32_t frame[11] = { 2, 0, 0, 0, 0, (uint32_t)user_start,
-                           USER_BASE + h->entry, 0x1B, 0x202, sp, 0x23 };
+                           load + h->entry, 0x1B, 0x202, sp, 0x23 };
     q->kesp = kstack_top(q) - sizeof(frame);
     memcpy((void *)q->kesp, frame, sizeof(frame));
     q->used = 1;

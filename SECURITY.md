@@ -19,7 +19,8 @@ LilOS est un système d'exploitation pédagogique. Il n'a pas été audité et n
 - **Terminal** : les textes des fichiers et des programmes sont filtrés avant affichage (caractères de contrôle C0 et C1).
 - **Heap** : en-têtes avec magic, pointeurs et double libération détectés.
 - **Comptes** : mots de passe salés et hachés par SHA-256 itéré, comparaison en temps constant, même travail pour un compte inconnu, temporisation après un échec, saisie sans écho.
-- **Pile** : canaris aléatoires dans le noyau (`-fstack-protector-strong`), page de garde, et pile des programmes à une adresse différente à chaque lancement.
+- **Pile** : canaris aléatoires dans le noyau (`-fstack-protector-strong`), page de garde.
+- **Adresses aléatoires** : à chaque lancement, le code, les données et la pile d'un programme sont placés au hasard entre `0x40000000` et `0x80000000`. Le noyau, lui, reste à une adresse fixe.
 - **Construction** : deux compilations du même commit avec les mêmes outils donnent la même image et le même ISO, octet pour octet (`make test-repro`).
 - **Disque** : LilOS n'écrit que sur un disque portant sa signature, posée uniquement sur un disque vierge et par root. Le contenu relu est vérifié avant usage (empreinte, bornes, noms, un seul root).
 - **Droits** : propriétaire et droits de lecture et d'écriture sur chaque fichier, appliqués aussi aux appels système. Les commandes qui exposent ou modifient le noyau sont réservées à root. Un utilisateur ne peut pas dépasser 12 fichiers sur 32, et 8 places restent à root.

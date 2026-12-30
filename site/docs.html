@@ -143,7 +143,7 @@ lancer bonjour</code></pre>
 
       <section id="programmes">
         <h2>Programmes utilisateur</h2>
-        <p>Les programmes tournent en ring 3, dans leur propre espace d'adressage (<code>0x40000000</code> à <code>0x40100000</code>). Ils parlent au noyau par <code>int 0x80</code> : écrire, lire une ligne, lire et écrire un fichier (avec les droits de l'utilisateur), dormir, obtenir son uid.</p>
+        <p>Les programmes tournent en ring 3, dans leur propre espace d'adressage (2 Mo placés au hasard entre <code>0x40000000</code> et <code>0x80000000</code>). Ils parlent au noyau par <code>int 0x80</code> : écrire, lire une ligne, lire et écrire un fichier (avec les droits de l'utilisateur), dormir, obtenir son uid.</p>
         <p><code>programmes</code> les liste, <code>lancer &lt;nom&gt; [arguments]</code> en exécute un. Quelques exemples :</p>
         <pre class="code"><code>lancer moi un deux      # uid, pid et arguments
 lancer noter a.txt salut
@@ -181,7 +181,7 @@ arp               # cache ARP</code></pre>
             </tbody>
           </table>
         </div>
-        <p>Les processus voient leur propre fenêtre à <code>0x40000000</code>. Le noyau n'y est jamais accessible.</p>
+        <p>Chaque processus voit sa propre fenêtre de 2 Mo, placée au hasard entre <code>0x40000000</code> et <code>0x80000000</code>. Le noyau n'y est jamais accessible.</p>
         <div class="table-scroll">
           <table>
             <thead><tr><th>Dossier</th><th>Rôle</th></tr></thead>
