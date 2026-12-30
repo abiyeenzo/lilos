@@ -1,6 +1,6 @@
 """Comptes et fichiers conserves sur un disque, y compris apres une coupure.
 Usage : disk_test.py build/lilos.img"""
-import hashlib, os, random, shutil, sys, tempfile
+import hashlib, os, random, re, shutil, sys, tempfile
 import vm as vmmod
 
 tmp = tempfile.TemporaryDirectory()
@@ -33,19 +33,31 @@ def demarrer():
 def check(vm, cmd, attendu, timeout=15):
     pos = len(vm.text())
     vm.type(cmd)
-    ok = vm.wait(attendu + r"[\s\S]*" + vmmod.PROMPT, pos, timeout)
+    # l'echo de la commande d'abord : l'invite precedente peut arriver en retard
+    ok = vm.wait(re.escape(cmd) + r"\r?\n[\s\S]*?" + attendu + r"[\s\S]*" + vmmod.PROMPT, pos, timeout)
     print(("ok     " if ok else "ECHEC  ") + f"{cmd!r} -> /{attendu}/")
     if not ok:
         echecs.append(cmd)
         print(vm.text()[pos:])
 
 
+def changer_pour_root(vm):
+    pos = len(vm.text())
+    vm.type("deconnexion")
+    if not vm.wait(r"deconnexion\r?\n[\s\S]*lilos login :", pos, 20):
+        raise RuntimeError("deconnexion echouee :\n" + vm.text()[pos:])
+    pos = len(vm.text())
+    vm.type("root")
+    vm.wait(r"Mot de passe :", pos, 20)
+    vm.type(vmmod.ROOT_PW)
+    vm.wait(r"root# ", pos, 20)
+
+
 vm = demarrer()
 vmmod.provision(vm)
 vmmod.login(vm, vmmod.USER, vmmod.USER_PW)
 check(vm, "disque preparer 3 oui", "permission refusée")
-vm.type("deconnexion")
-vmmod.login(vm)
+changer_pour_root(vm)
 check(vm, "disque", r"1 +QEMU[\s\S]*2 +QEMU[\s\S]*3 +QEMU[\s\S]*en RAM")
 check(vm, "disque preparer 1 oui", "contient déjà des données")
 check(vm, "disque preparer 2 oui", "contient déjà des données")
@@ -69,8 +81,7 @@ vmmod.login(vm, vmmod.USER, vmmod.USER_PW)
 check(vm, "afficher garde.txt", "permission refusée")
 check(vm, "lancer noter alice.txt depuis le ring 3", "")
 check(vm, "ls", r"garde.txt[\s\S]*2 fichier")
-vm.type("deconnexion")
-vmmod.login(vm)
+changer_pour_root(vm)
 check(vm, "afficher garde.txt", "café à emporter")
 check(vm, "supprimeruser alice", "")
 vm.close()
