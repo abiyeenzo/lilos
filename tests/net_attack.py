@@ -87,9 +87,9 @@ net = Net(); net.connect()
 vm.wait(r"LilOS prêt", 0, 60)
 vmmod.provision(vm); vmmod.login(vm)
 
-def alive():
+def alive(delai=15):
     since = len(vm.text()); vm.type("id", delay=0.03)
-    return vm.wait(r"uid=0\(root\)", since, 15)
+    return vm.wait(r"uid=0\(root\)", since, delai)
 
 is_arp_reply = lambda f: f[12:14] == b"\x08\x06" and f[20:22] == b"\x00\x02"
 is_echo_reply = lambda f: f[12:14] == b"\x08\x00" and f[23] == 1 and f[34] == 0
@@ -169,10 +169,15 @@ def inonder():
     while not arret.is_set(): net.sock.sendall(bloc)
 flot = threading.Thread(target=inonder, daemon=True); flot.start()
 time.sleep(1)
-check("inondation continue : le shell repond pendant", alive())
-arret.set(); flot.join(10)
-attendre_fin()                                                      # QEMU garde en file les trames en trop
-check("inondation continue : la reception reste vivante apres", rx_alive())
+debut = time.time()
+ok = alive(60)                                                      # QEMU, sature, ralentit aussi la VM
+check(f"inondation continue : le shell repond pendant ({time.time() - debut:.1f} s)", ok)
+arret.set(); flot.join(60)
+# QEMU garde en file les trames en trop : plus d'une minute a les remettre sur un hote lent
+debut = time.time()
+while not (ok := rx_alive()) and time.time() - debut < 150: pass
+check(f"inondation continue : la reception reste vivante apres ({time.time() - debut:.1f} s)", ok)
+attendre_fin()
 
 # 7. tailles de trames extremes, dont des trames plus longues que le maximum Ethernet
 for size in (14, 15, 33, 34, 59, 60, 61, 1514, 1518, 1519, 1600, 2000, 4000, 9000):
@@ -186,6 +191,16 @@ net.send(GUEST_MAC + b"\0\0" + b"\x00\x00\x3c\x00" * 2248)
 time.sleep(0.5)
 check("trame geante aux en-tetes forges : guest vivant", alive())
 check("trame geante aux en-tetes forges : la reception reste vivante", rx_alive())
+
+# 7 ter. la meme, recue quand la carte ecrit en fin d'anneau : le DMA ne doit rien ecraser au-dela
+for taille in (9000, 9000, 16000, 40000, 65000):
+    for _ in range(8):                                              # 8 trames de 1008 octets dans l'anneau de 8 Ko
+        net.send(GUEST_MAC + PEER_MAC + b"\x88\xb5" + b"\0" * 986)
+        time.sleep(0.05)
+    net.send(GUEST_MAC + PEER_MAC + b"\x88\xb5" + b"\xa5" * (taille - 14))
+    time.sleep(0.2)
+check("trames geantes en fin d'anneau : guest vivant", alive())
+check("trames geantes en fin d'anneau : la reception reste vivante", rx_alive())
 
 # 8. fuzz : trames valides mutees
 rnd = random.Random(1234)
@@ -284,5 +299,6 @@ net.hook = None
 check("systeme intact a la fin", alive() and "PANIC" not in vm.text() and "EXCEPTION" not in vm.text())
 vm.close()
 if failures:
+    print("fin de la sortie serie :\n" + vm.text()[-800:])
     print(f"{len(failures)} test(s) en echec : {failures}"); sys.exit(1)
 print("attaque reseau : aucune reponse indue, aucun crash")

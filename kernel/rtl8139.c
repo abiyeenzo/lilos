@@ -16,10 +16,12 @@
 #define REG_CONFIG1 0x52
 
 #define RX_RING    8192
-#define RX_BUF     (RX_RING + 16 + 1536)     /* marge : le DMA ne doit jamais sortir de ce tampon */
+/* Une trame plus grande que l'anneau est ecrite d'un trait jusqu'a un multiple de 8 Ko
+ * au-dela de sa fin. La marge couvre la plus longue que QEMU transmette (68 Ko). */
+#define RX_BUF     (RX_RING + 80 * 1024)
 #define QUEUE      16
 
-static uint8_t rx_buf[RX_BUF] __attribute__((aligned(16)));
+static uint8_t *rx_buf;
 static uint8_t tx_buf[4][2048] __attribute__((aligned(16)));
 
 static struct { uint32_t len; uint8_t data[FRAME_MAX]; } queue[QUEUE];
@@ -129,6 +131,8 @@ int rtl8139_probe(void) {
     uint32_t bar0 = pci_read32(d.bus, d.dev, d.fn, 0x10);
     if (!(bar0 & 1)) return 0;                      /* on attend un BAR en ports d'E/S */
     io = (uint16_t)(bar0 & 0xFFFC);
+
+    if (!(rx_buf = nic_dma_alloc(RX_BUF))) return 0;
 
     uint32_t cmd = pci_read32(d.bus, d.dev, d.fn, 0x04);
     pci_write32(d.bus, d.dev, d.fn, 0x04, cmd | 0x05);          /* E/S + maitre du bus (DMA) */
