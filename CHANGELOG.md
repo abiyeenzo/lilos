@@ -22,7 +22,7 @@ Les versions suivent [SemVer](https://semver.org/lang/fr/). Chaque image publié
 
 - Canaris de pile dans le noyau.
 - La pile des programmes change d'adresse à chaque lancement.
-- Générateur aléatoire : réserve alimentée par l'instant de chaque touche et de chaque trame reçue, et par RDRAND quand le processeur en dispose.
+- Générateur aléatoire : réserve alimentée par l'instant de chaque touche et de chaque trame reçue, et par RDRAND quand le processeur en dispose. Sans RDRAND, HTTPS attend un nombre minimal de frappes au clavier avant de créer une clé.
 
 ## 0.4.1 (30 décembre 2026)
 

@@ -319,6 +319,7 @@ static int handshake(struct tls *t, const char *host, uint64_t now) {
     struct cert leaf;
     int r;
 
+    if (!random_ready()) return TLS_ERANDOM;
     memset(zero, 0, 32);
     sha256("", 0, empty);
     random_bytes(priv, 32);

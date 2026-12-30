@@ -19,6 +19,8 @@ void *kmalloc(size_t n) { return malloc(n); }
 void kfree(void *p) { free(p); }
 /* alea fixe : le meme echange peut etre rejoue */
 void random_bytes(uint8_t *o, int n) { static uint8_t c; for (int i = 0; i < n; i++) o[i] = (uint8_t)(i * 7 + 1); (void)c; }
+static int alea = 1, envois;
+int random_ready(void) { return alea; }
 
 static uint8_t *lit(const char *nom, uint32_t *n) {
     FILE *f = fopen(nom, "rb");
@@ -76,7 +78,7 @@ static FILE *trace;
 static const uint8_t *rec;
 static uint32_t rec_n, rec_pos;
 
-static int s_send(void *c, const void *d, uint32_t n) { return sock < 0 || write(sock, d, n) == (ssize_t)n ? 0 : TCP_RESET; }
+static int s_send(void *c, const void *d, uint32_t n) { envois++; return sock < 0 || write(sock, d, n) == (ssize_t)n ? 0 : TCP_RESET; }
 static int s_recv(void *c, uint8_t *o, uint32_t max) {
     if (sock < 0) {
         uint32_t n = rec_n - rec_pos < max ? rec_n - rec_pos : max;
@@ -109,10 +111,17 @@ static int parcours(const char *hote, uint64_t date, const char *chemin, FILE *v
     return r;
 }
 
+static void sans_alea(void) {
+    uint32_t total;
+    alea = 0;
+    if (parcours("a.exemple.test", 0, "/", NULL, &total) != TLS_ERANDOM || envois) FAIL("cle creee sans alea");
+    alea = 1;
+}
+
 int main(int c, char **v) {
     uint32_t n, total;
     struct cert k;
-    if (c > 1 && !strcmp(v[1], "vecteurs")) { vecteurs(); return 0; }
+    if (c > 1 && !strcmp(v[1], "vecteurs")) { vecteurs(); sans_alea(); return 0; }
     if (c > 4 && !strcmp(v[1], "chaine")) {
         struct span s[16];
         for (int i = 4; i < c; i++) { s[i - 4].p = lit(v[i], &n); s[i - 4].n = n; }

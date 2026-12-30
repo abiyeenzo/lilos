@@ -484,6 +484,7 @@ static const char *http_strerror(int e) {
     case TLS_EMAC:     return "données modifiées en route";
     case TLS_ECUT:     return "connexion chiffrée coupée";
     case TLS_ENOMEM:   return "mémoire insuffisante";
+    case TLS_ERANDOM:  return "pas assez d'aléa pour une clé : tapez quelques touches puis réessayez";
     default:           return tcp_strerror(e);
     }
 }

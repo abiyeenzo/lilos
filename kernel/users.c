@@ -49,7 +49,8 @@ static int ct_equal(const uint8_t *a, const uint8_t *b, int n) {
 /* Reserve d'alea : l'instant exact de chaque touche et de chaque trame recue y
  * est melange, et chaque tirage la fait avancer. RDRAND s'y ajoute s'il existe. */
 static uint8_t pool[32];
-static volatile uint32_t stirred[16], stir_count;
+static volatile uint32_t stirred[16], stir_count, keys;
+#define KEYS_MIN 48                     /* appuis et relachements */
 
 /* Appele depuis les interruptions : pas de hachage ici. */
 void random_stir(uint32_t v) {
@@ -71,6 +72,21 @@ static uint32_t hw_random(void) {
         if (ok) return v;
     }
     return 0;
+}
+
+/* Les instants du reseau se devinent de l'exterieur : seules les frappes
+ * comptent. Une touche maintenue se repete a intervalle fixe et compte une fois. */
+void random_key(uint8_t sc) {
+    static uint8_t last;
+    if (sc != last && keys < KEYS_MIN) keys++;
+    last = sc;
+    random_stir(sc);
+}
+
+/* Assez d'alea pour une cle : RDRAND qui fonctionne, ou assez de frappes. */
+int random_ready(void) {
+    uint32_t a = hw_random(), b = hw_random();
+    return (a && b && a != b) || keys >= KEYS_MIN;
 }
 
 void random_bytes(uint8_t *out, int n) {

@@ -314,6 +314,7 @@ int      http_get(const char *url, uint8_t *buf, uint32_t max, uint32_t *len, in
 #define TLS_EMAC   (-45)                /* donnees modifiees en route */
 #define TLS_ECUT   (-46)
 #define TLS_ENOMEM (-47)
+#define TLS_ERANDOM (-48)               /* pas assez d'alea pour une cle */
 
 /* --- sha512.c, ed25519.c --- */
 struct sha512 { uint64_t h[8]; uint8_t buf[128]; uint32_t n; uint64_t total; };
@@ -355,6 +356,8 @@ void     sha256_final(struct sha256 *s, uint8_t out[32]);
 void     sha256(const void *data, uint32_t len, uint8_t out[32]);
 void     random_bytes(uint8_t *out, int n);
 void     random_stir(uint32_t v);
+void     random_key(uint8_t sc);
+int      random_ready(void);
 int      users_valid_password(const char *pw);
 int      users_count(void);
 int      users_add(const char *name, const char *pw, int is_root);
