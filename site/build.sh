@@ -59,7 +59,7 @@ done
 # --- assemblage ---------------------------------------------------------------
 rm -rf "$out"
 mkdir -p "$out/demo"
-for f in index.html docs.html 404.html style.css app.js scene.js memoire.js favicon.svg apercu.png; do
+for f in index.html docs.html 404.html style.css app.js scene.js memoire.js favicon.svg apercu.png robots.txt sitemap.xml llms.txt; do
   cp "$root/site/$f" "$out/$f"
 done
 cp -r "$root/site/polices" "$out/polices"

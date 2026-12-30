@@ -16,6 +16,7 @@
   var infos = document.getElementById("scene-infos");
   var pauseBtn = document.getElementById("scene-pause");
   var etapes = Array.prototype.slice.call(voyage.querySelectorAll(".etape"));
+  var etroit = window.matchMedia("(max-width: 860px) and (max-aspect-ratio: 5/4)");
   var calme = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   // ------------------------------------------------------------- palette VGA
@@ -308,7 +309,7 @@
     canvas.width = Math.max(1, Math.round(w / PIXEL));
     canvas.height = Math.max(1, Math.round(h / PIXEL));
     aspect = w / h;
-    var large = w > 860;
+    var large = !etroit.matches;
     focale = large ? 1.75 : 1.9;
     decalX = large ? 0.36 : 0;
     decalY = large ? -0.04 : 0.5;
@@ -319,7 +320,7 @@
   var visible = true, pause = false, id = 0, horloge = 0, avant = 0;
   function image(ts) {
     id = 0;
-    var dt = avant ? Math.min((ts - avant) / 1000, 0.05) : 0;
+    var dt = avant ? Math.min((ts - avant) / 1000, 0.25) : 0;
     avant = ts;
     if (!pause) horloge += dt;
     var p = progression();

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LilOS - un système d'exploitation écrit de zéro, en français</title>
-  <meta name="description" content="LilOS est un système d'exploitation x86 32 bits open source : noyau en C, mode utilisateur, multi-utilisateur, réseau et shell en français. Essayez-le dans votre navigateur.">
+  <title>LilOS, un système d'exploitation écrit de zéro en français</title>
+  <meta name="description" content="LilOS est un système d'exploitation x86 32 bits libre, écrit de zéro en C et en assembleur, avec un shell en français. Démarrez-le dans votre navigateur.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
   <meta property="og:title" content="LilOS - un système d'exploitation écrit de zéro, en français">
   <meta property="og:description" content="Noyau, mode utilisateur, comptes, réseau et shell en français. Open source. Essayez-le dans le navigateur.">
@@ -14,6 +14,13 @@
   <meta property="og:image:alt" content="Le premier Mio de mémoire de LilOS en 3D, coloré selon les droits de chaque page">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#0000aa">
+  <link rel="canonical" href="https://abiyeenzo.github.io/lilos/">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:site_name" content="LilOS">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://abiyeenzo.github.io/lilos/#site","url":"https://abiyeenzo.github.io/lilos/","name":"LilOS","inLanguage":"fr"},{"@type":"SoftwareApplication","@id":"https://abiyeenzo.github.io/lilos/#lilos","name":"LilOS","url":"https://abiyeenzo.github.io/lilos/","applicationCategory":"OperatingSystem","operatingSystem":"x86 32 bits (BIOS)","description":"Système d'exploitation x86 32 bits libre, écrit de zéro en C et en assembleur, avec un shell en français.","inLanguage":"fr","image":"https://abiyeenzo.github.io/lilos/apercu.png","license":"https://opensource.org/license/mit","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"downloadUrl":"https://github.com/abiyeenzo/lilos/releases/latest","author":{"@type":"Person","name":"Abiye Enzo","url":"https://github.com/abiyeenzo"},"sameAs":"https://github.com/abiyeenzo/lilos"},{"@type":"SoftwareSourceCode","name":"LilOS","codeRepository":"https://github.com/abiyeenzo/lilos","programmingLanguage":["C","Assembly"],"license":"https://opensource.org/license/mit","targetProduct":{"@id":"https://abiyeenzo.github.io/lilos/#lilos"}},{"@type":"FAQPage","inLanguage":"fr","mainEntity":[{"@type":"Question","name":"LilOS, c'est quoi ?","acceptedAnswer":{"@type":"Answer","text":"LilOS est un système d'exploitation x86 32 bits écrit de zéro, en C et en assembleur, par Abiye Enzo. Son shell, ses messages et sa documentation sont en français. Il est libre, sous licence MIT."}},{"@type":"Question","name":"Est-ce une distribution Linux ?","acceptedAnswer":{"@type":"Answer","text":"Non. LilOS n'utilise ni le noyau Linux ni aucun autre noyau : le secteur de démarrage, le noyau, les pilotes et le shell sont écrits pour lui."}},{"@type":"Question","name":"Comment l'essayer sans rien installer ?","acceptedAnswer":{"@type":"Answer","text":"Cliquez sur « Démarrer LilOS » sur cette page. La vraie image du système démarre dans votre navigateur, dans un émulateur x86. Rien n'est écrit sur votre ordinateur."}},{"@type":"Question","name":"Sur quelles machines fonctionne-t-il ?","acceptedAnswer":{"@type":"Answer","text":"Dans QEMU, ou sur un PC x86 qui démarre en mode BIOS, avec au moins 32 Mo de RAM. Le réseau demande une carte RTL8139. L'UEFI n'est pas encore pris en charge."}},{"@type":"Question","name":"Peut-on s'en servir tous les jours ?","acceptedAnswer":{"@type":"Answer","text":"Pas encore. LilOS sert à apprendre, à expérimenter et à tester des idées de sécurité. Il n'a pas d'interface graphique et ses fichiers vivent en mémoire : ils disparaissent à l'extinction."}},{"@type":"Question","name":"Comment apprendre avec LilOS ?","acceptedAnswer":{"@type":"Answer","text":"Le noyau est assez court pour être lu en entier. Commencez par la documentation, lancez le système dans QEMU, puis prenez un ticket « bon premier ticket » sur GitHub."}}]}]}</script>
+  <link rel="preload" href="polices/departure-mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -33,6 +40,7 @@
         <a href="#telecharger">Télécharger</a>
         <a href="docs.html">Docs</a>
         <a href="#communaute">Communauté</a>
+        <a href="#questions">Questions</a>
         <a href="https://github.com/abiyeenzo/lilos" rel="noopener">GitHub</a>
       </nav>
     </div>
@@ -121,11 +129,16 @@ root# ping 10.0.2.2
             <div style="white-space: pre; font: 14px monospace; line-height: 14px;"></div>
             <canvas style="display: none"></canvas>
           </div>
+          <form class="saisie" id="demo-saisie" hidden>
+            <label for="demo-texte">Écrire dans LilOS</label>
+            <input id="demo-texte" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+            <button class="btn small" type="submit">Envoyer</button>
+          </form>
         </div>
         <div class="demo-notes">
             Pour taper dans la démo, cliquez sur l'écran. Cliquez ailleurs pour rendre le clavier à la page.
             <ul>
-              <li>Le clavier de LilOS est un <strong>AZERTY</strong> : sur un clavier QWERTY, les lettres seront décalées (la touche A donnera Q).</li>
+              <li>Le clavier de LilOS est un <strong>AZERTY</strong> : sur un clavier QWERTY ou un téléphone, passez par le champ « Écrire dans LilOS », sous l'écran.</li>
               <li>Pas de réseau dans la démo : <code>ping</code> et <code>dns</code> demandent la version à télécharger avec QEMU.</li>
               <li>Essayez <code>lancer noyau</code> (un programme qui tente de lire le noyau est tué), <code>lancer bonjour</code> ou <code>calculer 6 * 7</code>.</li>
             </ul>
@@ -247,6 +260,38 @@ gh attestation verify lilos.img \
             <p><a href="https://github.com/abiyeenzo/lilos/blob/main/ROADMAP.md">Feuille de route</a></p>
           </article>
         </div>
+      </div>
+    </section>
+
+    <section class="bande grise" id="questions">
+      <div class="wrap">
+        <h2>Questions fréquentes</h2>
+        <dl class="faits questions">
+          <div>
+            <dt>LilOS, c'est quoi ?</dt>
+            <dd>LilOS est un système d'exploitation x86 32 bits écrit de zéro, en C et en assembleur, par Abiye Enzo. Son shell, ses messages et sa documentation sont en français. Il est libre, sous licence MIT.</dd>
+          </div>
+          <div>
+            <dt>Est-ce une distribution Linux ?</dt>
+            <dd>Non. LilOS n'utilise ni le noyau Linux ni aucun autre noyau : le secteur de démarrage, le noyau, les pilotes et le shell sont écrits pour lui.</dd>
+          </div>
+          <div>
+            <dt>Comment l'essayer sans rien installer ?</dt>
+            <dd>Cliquez sur « Démarrer LilOS » sur cette page. La vraie image du système démarre dans votre navigateur, dans un émulateur x86. Rien n'est écrit sur votre ordinateur.</dd>
+          </div>
+          <div>
+            <dt>Sur quelles machines fonctionne-t-il ?</dt>
+            <dd>Dans QEMU, ou sur un PC x86 qui démarre en mode BIOS, avec au moins 32 Mo de RAM. Le réseau demande une carte RTL8139. L'UEFI n'est pas encore pris en charge.</dd>
+          </div>
+          <div>
+            <dt>Peut-on s'en servir tous les jours ?</dt>
+            <dd>Pas encore. LilOS sert à apprendre, à expérimenter et à tester des idées de sécurité. Il n'a pas d'interface graphique et ses fichiers vivent en mémoire : ils disparaissent à l'extinction.</dd>
+          </div>
+          <div>
+            <dt>Comment apprendre avec LilOS ?</dt>
+            <dd>Le noyau est assez court pour être lu en entier. Commencez par la documentation, lancez le système dans QEMU, puis prenez un ticket « bon premier ticket » sur GitHub.</dd>
+          </div>
+        </dl>
       </div>
     </section>
   </main>

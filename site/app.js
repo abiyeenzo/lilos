@@ -113,7 +113,8 @@
       setStatus("en marche");
       resetBtn.disabled = false;
       fullBtn.disabled = false;
-      screen.focus();
+      saisie.hidden = false;
+      if (!window.matchMedia("(pointer: coarse)").matches) screen.focus();
       if (emulator.keyboard_set_status) emulator.keyboard_set_status(true);
     });
   }
@@ -136,6 +137,49 @@
         startBtn.disabled = false;
       })
       .then(function () { loading = false; });
+  });
+
+  // Saisie par le champ de texte (téléphone, clavier QWERTY) : chaque caractère devient
+  // la touche AZERTY correspondante, comme sur un vrai clavier.
+  var TOUCHES = {};                     // caractère -> [code, modificateur]
+  function rangee(debut, normal, maj, altgr) {
+    [[normal, 0], [maj, 0x2A], [altgr, 0x38]].forEach(function (r) {
+      Array.prototype.forEach.call(r[0] || "", function (ch, i) {
+        if (ch !== " " && !TOUCHES[ch]) TOUCHES[ch] = [debut + i, r[1]];
+      });
+    });
+  }
+  rangee(0x02, "&é\"'(-è_çà)=", "1234567890°+", " ~#{[|`\\^@]}");
+  rangee(0x10, "azertyuiop^$", "AZERTYUIOP¨£");
+  rangee(0x1E, "qsdfghjklmù²", "QSDFGHJKLM%");
+  rangee(0x2B, "*wxcvbn,;:!", "µWXCVBN?./§");
+  rangee(0x56, "<", ">");
+  TOUCHES[" "] = [0x39, 0];
+
+  function taper(texte) {
+    var codes = [];
+    Array.prototype.forEach.call(texte.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"'), function (ch) {
+      var t = TOUCHES[ch] || TOUCHES[ch.normalize("NFD").charAt(0)];   // ô n'a pas de touche : o
+      if (!t) return;
+      var avant = t[1] === 0x38 ? [0xE0, 0x38] : t[1] ? [t[1]] : [];
+      var apres = t[1] === 0x38 ? [0xE0, 0xB8] : t[1] ? [t[1] | 0x80] : [];
+      codes.push(avant.concat(t[0], t[0] | 0x80, apres));
+    });
+    codes.push([0x1C, 0x9C]);
+    (function suite() {                 // une touche à la fois : le contrôleur PS/2 a un petit tampon
+      if (!codes.length || !emulator) return;
+      emulator.keyboard_send_scancodes(codes.shift());
+      setTimeout(suite, 12);
+    })();
+  }
+
+  var saisie = document.getElementById("demo-saisie");
+  var champ = document.getElementById("demo-texte");
+  saisie.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (!emulator) return;
+    taper(champ.value);
+    champ.value = "";
   });
 
   // Lien direct : https://.../#demarrer lance la démo dès l'arrivée

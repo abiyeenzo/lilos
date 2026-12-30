@@ -8,44 +8,67 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  hote:
+    name: Tests hôte
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Dependances
+      - name: Dépendances
         run: |
           sudo apt-get update
-          sudo apt-get install -y nasm gcc-multilib qemu-system-x86
+          sudo apt-get install -y nasm gcc-multilib
 
-      - name: La documentation du site est a jour
+      - name: La documentation du site est à jour
         run: |
           python3 site/gen-docs.py
           git diff --exit-code -- site/docs.html || { echo "relancez python3 site/gen-docs.py et commitez site/docs.html"; exit 1; }
 
-      - name: Test de l'allocateur (hote, 32 bits)
-        run: make test-heap
-
-      - name: Fuzz des fonctions de base (hote)
-        run: make test-lib test-fs test-sha test-ed25519 test-net
+      - name: Allocateur, fonctions de base, fichiers, crypto, réseau
+        run: make -k -j4 test-heap test-lib test-fs test-sha test-ed25519 test-net
 
       - name: Compilation
         run: make
-
-      - name: Tests dans QEMU (clavier et serie)
-        run: python3 tests/qemu_test.py build/lilos.img
-
-      - name: Attaques contre le noyau depuis le mode utilisateur
-        run: make test-attack
-
-      - name: Attaque reseau reelle (paquets hostiles envoyes a la VM)
-        run: make test-netattack
-
-      - name: Fuzz du shell (touches aleatoires dans QEMU)
-        run: make fuzz-shell SEED=7 ROUNDS=40
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         continue-on-error: true
         with:
           name: lilos-img
           path: build/lilos.img
+
+  vm:
+    name: QEMU, ${{ matrix.nom }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: base, commande: python3 tests/qemu_test.py build/lilos.img base }
+          - { nom: protections, commande: python3 tests/qemu_test.py build/lilos.img protections }
+          - { nom: comptes, commande: python3 tests/qemu_test.py build/lilos.img comptes }
+          - { nom: réseau, commande: python3 tests/qemu_test.py build/lilos.img reseau }
+          - { nom: attaques ring 3, commande: make test-attack }
+          - { nom: attaques réseau, commande: make test-netattack }
+          - { nom: fuzz du shell, commande: make fuzz-shell SEED=7 ROUNDS=40 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Dépendances
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nasm gcc-multilib qemu-system-x86
+
+      - name: Compilation
+        run: make
+
+      - name: Test
+        run: ${{ matrix.commande }}
+
+  # Contrôle unique exigé par la protection de main
+  build:
+    needs: [hote, vm]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tous les tests sont verts
+        run: test "${{ needs.hote.result }}" = success && test "${{ needs.vm.result }}" = success

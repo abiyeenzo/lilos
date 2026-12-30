@@ -1,0 +1,35 @@
+# Nouveautés
+
+Les versions suivent [SemVer](https://semver.org/lang/fr/). Chaque image publiée est signée, voir [Vérifier une release](https://abiyeenzo.github.io/lilos/docs.html).
+
+## 0.4.0 (30 décembre 2026)
+
+### Sécurité
+
+Ces failles touchent la 0.3.0 : mettez à jour.
+
+- Un mot de passe de plus de 64 octets débordait dans la pile du noyau, dès l'écran de connexion.
+- Un programme utilisateur pouvait figer toute la machine avec l'appel `sleep`.
+- Les registres x87 et MMX passaient d'un processus au suivant.
+- Une requête ARP forgée remplaçait l'adresse de la passerelle ; les entrées expirent maintenant après 5 minutes.
+- Une réponse DNS portant sur un autre nom était acceptée.
+- LilOS répondait aux pings venant d'une adresse de diffusion.
+- Un fichier ou un programme pouvait envoyer des séquences d'échappement au terminal série.
+
+### Ajouts
+
+- Vérification de signatures Ed25519 dans le noyau, commande `verifier`.
+- Ctrl droit et touches Entrée et `/` du pavé numérique.
+
+### Corrections
+
+- Ctrl+C fonctionne pendant une saisie et avec Verr. Maj.
+- `memtest` n'échoue plus quand un fichier existe.
+- `couleur` garde la couleur choisie.
+- Un programme qui se termine avec le code -1 n'est plus annoncé comme inconnu.
+- L'heure est juste avec une horloge matérielle au format 12 h.
+- Un compte dont la session est ouverte ne peut plus être supprimé.
+
+## 0.3.0 (22 novembre 2026)
+
+Première version publiée : noyau protégé (W^X, NX, SMEP), mode utilisateur, comptes et droits, réseau RTL8139, client DHCP, shell en français, images signées.
