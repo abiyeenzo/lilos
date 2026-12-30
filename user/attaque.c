@@ -82,6 +82,20 @@ int main(int argc, char **argv) {
     case 52: __asm__ volatile ("fninit"); puts_("BREACH : x87 accessible\n"); break;   /* registres partages entre processus */
     case 53: __asm__ volatile ("movd %%eax, %%mm0" : : "a"(0)); puts_("BREACH : MMX accessible\n"); break;
     case 54: puts_("A\xC2\x9B" "31mB\x9B" "C\x1B[0m\n"); break;                      /* sequences d'echappement C1 et C0 */
+    case 55: {                                                                        /* remplir la table des fichiers */
+        char nom[] = "plein00";
+        int n = 0;
+        for (int i = 0; i < 40; i++) {
+            nom[5] = (char)('0' + i / 10); nom[6] = (char)('0' + i % 10);
+            n += sys(SYS_FWRITE, (int)nom, (int)"x", 1, 0) == 1;
+        }
+        for (int i = 0; i < 40; i++) {
+            nom[5] = (char)('0' + i / 10); nom[6] = (char)('0' + i % 10);
+            sys(SYS_UNLINK, (int)nom, 0, 0, 0);
+        }
+        puts_(n > 0 && n <= 12 ? "ok quota\n" : "BREACH : table des fichiers remplie\n");
+        break;
+    }
     default: puts_("attaque inconnue\n"); return 2;
     }
     puts_("FIN de l'attaque (le processus a survecu)\n");

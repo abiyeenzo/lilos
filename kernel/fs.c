@@ -50,9 +50,19 @@ int fs_write(const char *name, const void *data, uint32_t len, int append, uint3
     if (total > FS_FILE_MAX) return FS_ETOOBIG;
 
     if (!f) {
-        for (int i = 0; i < FS_MAX_FILES && !f; i++)
-            if (!files[i].used) f = &files[i];
+        int count = 0, own = 0;
+        for (int i = 0; i < FS_MAX_FILES; i++) {
+            if (files[i].used) {
+                count++;
+                own += files[i].uid == uid;
+            } else if (!f) {
+                f = &files[i];
+            }
+        }
         if (!f) return FS_EFULL;
+        /* un utilisateur ne doit pas pouvoir priver les autres, ni root, de fichiers */
+        if (uid != 0 && (own >= FS_USER_FILES || count >= FS_MAX_FILES - FS_ROOT_FILES))
+            return FS_EFULL;
     }
 
     /* nouveau tampon d'abord : en cas d'echec l'ancien contenu reste intact */
@@ -147,7 +157,7 @@ const char *fs_strerror(int err) {
     switch (err) {
     case FS_ENAME:   return "nom invalide (a-z A-Z 0-9 . - _, 23 caractères max)";
     case FS_ENOENT:  return "fichier introuvable";
-    case FS_EFULL:   return "trop de fichiers";
+    case FS_EFULL:   return "trop de fichiers (12 par utilisateur)";
     case FS_ETOOBIG: return "fichier trop gros (4096 octets max)";
     case FS_ENOMEM:  return "mémoire insuffisante";
     case FS_EPERM:   return "permission refusée";

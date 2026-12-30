@@ -200,7 +200,7 @@ gh attestation verify lilos.img --repo abiyeenzo/lilos</code></pre>
         <h2>Tests</h2>
         <pre class="code"><code>make test-heap test-lib test-fs test-sha test-net   # tests hôte, ASan et UBSan
 make test                                           # QEMU : clavier, comptes, ring 3, réseau
-make test-attack                                    # 49 attaques depuis le mode utilisateur
+make test-attack                                    # 50 attaques depuis le mode utilisateur
 make test-netattack                                 # paquets hostiles envoyés à la VM
 make fuzz-shell SEED=1 ROUNDS=100                   # touches aléatoires dans le shell</code></pre>
         <p>Les tests QEMU tapent de vraies touches AZERTY et lisent la sortie série. La CI lance tout à chaque push.</p>

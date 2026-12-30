@@ -40,6 +40,7 @@ ATTACKS = {
     51: (r"ok sleep", "sleep court : la machine ne se fige pas"),
     52: (KILLED, "x87 (registres partages entre processus)"), 53: (KILLED, "MMX"),
     54: (r"A\.\.31mB\.C\.\[0m", "sequences d'echappement vers le terminal"),
+    55: (r"ok quota", "remplissage de la table des fichiers"),
 }
 
 vm = vmmod.Vm(cpu="max")

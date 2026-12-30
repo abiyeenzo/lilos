@@ -55,6 +55,11 @@ static int expect_write(const char *n, uint32_t len, int append, uint32_t uid) {
     uint32_t total = append && m ? m->size + len : len;
     if (total > FS_FILE_MAX) return FS_ETOOBIG;
     if (!m && mcount() >= FS_MAX_FILES) return FS_EFULL;
+    if (!m && uid != 0) {
+        int own = 0;
+        for (int i = 0; i < 64; i++) own += model[i].used && model[i].uid == uid;
+        if (own >= FS_USER_FILES || mcount() >= FS_MAX_FILES - FS_ROOT_FILES) return FS_EFULL;
+    }
     return FS_OK;
 }
 
@@ -161,6 +166,24 @@ int main(void) {
     while (fs_list((uint32_t)count, &f)) { if (f.uid != 1001) FAIL("fichier d'un autre uid"); count++; }
     if (count != 1) FAIL("remove_owned_by: %d fichiers restants", count);
     printf("fs_remove_owned_by: ok\n");
+
+    /* un utilisateur ne peut pas remplir la table a lui seul, root garde toujours de la place */
+    fs_remove("b", 0);
+    heap_init(lo, lo + hsize);
+    int faits = 0;
+    for (uint32_t uid = 1000; uid < 1004; uid++) {
+        int n = 0;
+        for (int i = 0; i < FS_MAX_FILES; i++) {
+            char nom[FS_NAME_MAX];
+            snprintf(nom, sizeof(nom), "u%u-%d", uid, i);
+            n += fs_write(nom, "x", 1, 0, uid) == FS_OK;
+        }
+        if (n > FS_USER_FILES) FAIL("quota: uid %u a cree %d fichiers", uid, n);
+        faits += n;
+    }
+    if (faits != FS_MAX_FILES - FS_ROOT_FILES) FAIL("quota: %d fichiers d'utilisateurs", faits);
+    if (fs_write("root", "x", 1, 0, 0)) FAIL("quota: root ne peut plus ecrire");
+    printf("quota: ok\n");
 
     int32_t v;
     if (parse_int("2147483647", &v) || v != 2147483647) FAIL("parse_int max");
