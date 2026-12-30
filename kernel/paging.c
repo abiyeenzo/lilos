@@ -93,6 +93,13 @@ void paging_init(void) {
     }
 }
 
+/* Retire une page du noyau : y toucher est une faute. */
+void paging_guard(void *page) {
+    uint32_t pg = (uint32_t)page >> 12;
+    page_tables[pg / 512][pg % 512] = 0;
+    __asm__ volatile ("invlpg (%0)" : : "r"(page) : "memory");
+}
+
 /* Vrai si toutes les pages de [addr, addr+len) sont presentes. */
 int paging_range_mapped(uint32_t addr, uint32_t len) {
     if (len == 0) return 1;

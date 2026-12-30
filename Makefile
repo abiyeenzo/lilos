@@ -149,6 +149,8 @@ test-net: | $(BUILD)
 	$(BUILD)/net_fuzz
 	gcc -O1 -g -w -Ikernel -fsanitize=address,undefined tests/tcp_fuzz.c kernel/net.c kernel/tcp.c kernel/string.c -o $(BUILD)/tcp_fuzz
 	$(BUILD)/tcp_fuzz
+	gcc -O1 -g -w -Ikernel -fsanitize=address,undefined tests/slow_test.c kernel/net_app.c kernel/net.c kernel/tcp.c kernel/http.c kernel/string.c -o $(BUILD)/slow_test
+	$(BUILD)/slow_test
 	gcc -O1 -g -w -Ikernel -fsanitize=address,undefined tests/http_fuzz.c kernel/http.c kernel/string.c -o $(BUILD)/http_fuzz
 	$(BUILD)/http_fuzz
 

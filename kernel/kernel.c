@@ -50,6 +50,7 @@ void kmain(void) {
     keyboard_init();
     ok("clavier PS/2 (AZERTY)");
     paging_init();
+    user_init();
     ok("paging PAE (32 Mo, W^X, NX, page 0 protégée)");
     heap_init(HEAP_START, HEAP_END);
     if (!heap_selftest())
