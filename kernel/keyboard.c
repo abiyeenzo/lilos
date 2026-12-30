@@ -78,6 +78,11 @@ static void on_key(struct regs *r) {
         switch (code) {
         case 0x1C: push('\n'); break;   /* pave numerique */
         case 0x35: push('/'); break;
+        case 0x47: push(KEY_HOME); break;
+        case 0x4F: push(KEY_END); break;
+        case 0x49: push(KEY_PGUP); break;
+        case 0x51: push(KEY_PGDN); break;
+        case 0x53: push(KEY_DEL); break;
         case 0x48: push(KEY_UP); break;
         case 0x50: push(KEY_DOWN); break;
         case 0x4B: push(KEY_LEFT); break;

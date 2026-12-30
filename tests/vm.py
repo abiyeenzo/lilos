@@ -25,7 +25,7 @@ AZERTY = {
     "less": ("<", ">", None),
 }
 CHAR2KEY = {"\x03": "ctrl-c", " ": "spc", "\n": "ret", "\b": "backspace", "\x01": "up", "\x02": "down",
-            "\x0c": "ctrl-l", "\t": "tab"}
+            "\x0c": "ctrl-l", "\t": "tab", "\x13": "ctrl-s", "\x11": "ctrl-a"}
 for _key, (_n, _s, _a) in AZERTY.items():
     for _ch, _mod in ((_n, ""), (_s, "shift-"), (_a, "alt_r-")):
         if _ch:

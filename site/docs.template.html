@@ -159,7 +159,7 @@ gh attestation verify lilos.img --repo abiyeenzo/lilos</code></pre>
 
       <section id="tests">
         <h2>Tests</h2>
-        <pre class="code"><code>make test-heap test-lib test-fs test-store test-sha test-ed25519 test-net   # tests hôte, ASan et UBSan
+        <pre class="code"><code>make test-heap test-lib test-fs test-editor test-store test-sha test-ed25519 test-net   # tests hôte, ASan et UBSan
 make test                                           # QEMU : clavier, comptes, ring 3, réseau
 make test-attack                                    # 50 attaques depuis le mode utilisateur
 make test-netattack                                 # paquets hostiles envoyés à la VM

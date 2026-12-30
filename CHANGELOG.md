@@ -7,6 +7,8 @@ Les versions suivent [SemVer](https://semver.org/lang/fr/). Chaque image publié
 ### Ajouts
 
 - Comptes et fichiers conservés après un redémarrage, sur un disque ATA réservé à LilOS (commande `disque`). Une coupure de courant pendant l'écriture laisse la version précédente intacte.
+- Dossiers (`dossier`, `aller`, `ou`) avec propriétaire et droits.
+- Éditeur de texte plein écran (`editer`).
 - README en anglais et en français.
 - Construction reproductible de l'image et de l'ISO.
 

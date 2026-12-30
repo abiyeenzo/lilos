@@ -81,7 +81,9 @@ static void change(int i) {
     char n[FS_NAME_MAX];
     static uint8_t d[FS_FILE_MAX];
     for (int k = 0; k < FS_FILE_MAX; k++) d[k] = (uint8_t)rand();
-    snprintf(n, sizeof n, "f%d", rand() % 8);
+    int k = rand() % 8;
+    snprintf(n, sizeof n, k < 2 ? "d/f%d" : "f%d", k);
+    if (rand() % 5 == 0) fs_mkdir("d", 1000);
     if (rand() % 5 == 0) fs_remove(n, 0);
     else if (fs_write(n, d, (uint32_t)rand() % (FS_FILE_MAX + 1), 0, i % 2 ? 1000 : 0)) fs_write(n, d, 3, 0, 0);
     fs_chmod(n, (uint8_t)(rand() & 077), 0);
@@ -200,7 +202,7 @@ int main(void) {
             struct fs_info f;
             if (!users_find_uid("root", &uid) || uid) FAIL("etat sans root accepte");
             for (uint32_t k = 0; fs_list(k, &f); k++)
-                if (f.size > FS_FILE_MAX || f.mode > 077 || strlen(f.name) >= FS_NAME_MAX) FAIL("fichier invalide accepte");
+                if (f.size > FS_FILE_MAX || f.mode > 077 || strlen(f.name) >= FS_PATH_MAX) FAIL("fichier invalide accepte");
         }
     }
     check_leaks("contenu piege");

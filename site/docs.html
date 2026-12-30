@@ -94,13 +94,17 @@ lancer bonjour</code></pre>
 <tr><td>eteindre <span class="tag-root">root</span></td><td>halt</td><td>éteint (QEMU) ou arrête le processeur</td></tr>
 <tr><td>panic <span class="tag-root">root</span></td><td></td><td>provoque un kernel panic</td></tr>
 <tr><td>proteger <span class="tag-root">root</span></td><td>protect</td><td>teste les protections : proteger &lt;text|rodata|stack|heap|data|canari&gt;</td></tr>
-<tr><td>ls</td><td>lister</td><td>liste les fichiers</td></tr>
+<tr><td>ls</td><td>lister</td><td>liste les fichiers : ls [dossier]</td></tr>
+<tr><td>dossier</td><td>mkdir</td><td>crée un dossier : dossier &lt;nom&gt;</td></tr>
+<tr><td>aller</td><td>cd</td><td>change de dossier : aller [dossier]</td></tr>
+<tr><td>ou</td><td>pwd</td><td>affiche le dossier courant</td></tr>
+<tr><td>editer</td><td>edit</td><td>éditeur de texte : editer &lt;fichier&gt;</td></tr>
 <tr><td>ecrire</td><td>write</td><td>écrit un fichier : ecrire &lt;fichier&gt; [texte]</td></tr>
 <tr><td>ajouter</td><td>append</td><td>ajoute une ligne : ajouter &lt;fichier&gt; &lt;texte&gt;</td></tr>
 <tr><td>afficher</td><td>cat</td><td>affiche un fichier</td></tr>
 <tr><td>verifier</td><td>verify</td><td>vérifie une signature Ed25519 : verifier &lt;f&gt; &lt;fichier sig&gt; [fichier clé]</td></tr>
 <tr><td>copier</td><td>cp</td><td>copie un fichier</td></tr>
-<tr><td>supprimer</td><td>rm</td><td>supprime un fichier</td></tr>
+<tr><td>supprimer</td><td>rm</td><td>supprime un fichier ou un dossier vide</td></tr>
 <tr><td>calculer</td><td>calc</td><td>calcule : calculer &lt;a&gt; &lt;+ - * / %&gt; &lt;b&gt;</td></tr>
 <tr><td>nulltest <span class="tag-root">root</span></td><td></td><td>lit l&#x27;adresse 0 (page fault attendu)</td></tr>
 <tr><td>stacktest <span class="tag-root">root</span></td><td></td><td>déborde la pile (double fault attendu)</td></tr>
@@ -201,7 +205,7 @@ gh attestation verify lilos.img --repo abiyeenzo/lilos</code></pre>
 
       <section id="tests">
         <h2>Tests</h2>
-        <pre class="code"><code>make test-heap test-lib test-fs test-store test-sha test-ed25519 test-net   # tests hôte, ASan et UBSan
+        <pre class="code"><code>make test-heap test-lib test-fs test-editor test-store test-sha test-ed25519 test-net   # tests hôte, ASan et UBSan
 make test                                           # QEMU : clavier, comptes, ring 3, réseau
 make test-attack                                    # 50 attaques depuis le mode utilisateur
 make test-netattack                                 # paquets hostiles envoyés à la VM
