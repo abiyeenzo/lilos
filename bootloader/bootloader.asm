@@ -1,11 +1,25 @@
 ; Bootloader x86 (BIOS) : charge le kernel par LBA, active A20,
 ; passe en mode protege 32 bits et saute au kernel.
-; Assemble avec : nasm -f bin -DKERNEL_SECTORS=<n> bootloader.asm
-; -DKERNEL_LBA=<n> : position du noyau (1 par defaut, juste apres ce secteur)
-; -DCD : variante El Torito, secteurs de 2048 octets (voir iso.sh)
+; Sans option : disque a deux emplacements (A/B), decrit par layout.inc.
+; -DKERNEL_LBA=<n> -DKERNEL_SECTORS=<n> : un seul noyau, a cette position
+; -DCD -DKERNEL_SECTORS=<n> : variante El Torito, secteurs de 2048 octets (voir iso.sh)
 
+%include "layout.inc"
+
+%ifndef CD
+%ifndef KERNEL_LBA
+%define AB
+%endif
+%endif
+
+%ifdef AB
+KERNEL_SECTORS equ 1008            ; secteur de controle illisible : tout l'emplacement A
+KERNEL_LBA     equ SLOT_LBA
+CONTROL        equ 0x7E00
+%else
 %ifndef KERNEL_SECTORS
 %error "KERNEL_SECTORS doit etre defini (-DKERNEL_SECTORS=n)"
+%endif
 %endif
 
 KERNEL_SEG   equ 0x1000            ; segment de chargement (adresse physique 0x10000)
@@ -18,10 +32,6 @@ SECTOR       equ 2048
 SECTOR       equ 512
 %endif
 CHUNK        equ 16384 / SECTOR
-
-%ifndef KERNEL_LBA
-%define KERNEL_LBA 1
-%endif
 
 org 0x7C00
 bits 16
@@ -68,6 +78,34 @@ start:
     mov [dap_lba], eax
 %else
     mov dword [dap_lba], KERNEL_LBA
+%endif
+
+%ifdef AB
+    mov ah, 0x42
+    call control_io
+    jc  .selected
+    mov di, CONTROL
+    cmp dword [di], CONTROL_MAGIC
+    jne .selected
+    mov bl, [di + 4]               ; emplacement actif
+    cmp byte [di + 5], TRY_ARMED
+    jne .slot
+    ; Un seul essai : il est consomme avant de charger le nouveau noyau
+    mov byte [di + 5], TRY_USED
+    mov ax, 0x4300
+    call control_io
+    jc  .slot
+    xor bl, 1
+.slot:
+    and bx, 1
+    mov [boot_slot], bl
+    shl bx, 1
+    mov ax, [di + bx + 6]
+    mov [remaining], ax
+    shl bx, 9                      ; emplacement * SLOT_SECTORS
+    add bx, SLOT_LBA
+    mov [dap_lba], bx
+.selected:
 %endif
     mov word [dap_seg], KERNEL_SEG
 
@@ -125,6 +163,14 @@ print:
 .done:
     ret
 
+%ifdef AB
+control_io:                        ; ah : 0x42 lecture, 0x43 ecriture
+    mov si, control_dap
+    mov dl, [boot_drive]
+    int 0x13
+    ret
+%endif
+
 %ifndef CD
 no_ext:
     mov si, msg_noext
@@ -151,8 +197,14 @@ pm_start:
     mov gs, ax
     mov ss, ax
     mov esp, 0x90000
-    mov eax, KERNEL_ADDR
-    jmp eax
+%ifdef AB
+    mov eax, CONTROL_MAGIC         ; le noyau sait ainsi d'ou il vient
+    movzx ebx, byte [boot_slot]
+%else
+    xor eax, eax
+%endif
+    mov ecx, KERNEL_ADDR
+    jmp ecx
 
 ; ---------------------------------------------------------------------------
 ; Donnees
@@ -164,6 +216,15 @@ remaining:  dw 0
 msg_boot:   db "LilOS: chargement du kernel...", 13, 10, 0
 msg_noext:  db "Erreur: BIOS sans extensions LBA", 13, 10, 0
 msg_disk:   db "Erreur: lecture disque", 13, 10, 0
+
+%ifdef AB
+boot_slot:  db 0
+align 4
+control_dap:
+    db 0x10, 0
+    dw 1, CONTROL, 0
+    dq CONTROL_LBA
+%endif
 
 align 4
 dap:

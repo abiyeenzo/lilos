@@ -1,6 +1,6 @@
 #include "lilos.h"
 
-extern char _end[];
+extern char _end[], __text_start[], __data_start[];
 
 static void ok(const char *what) {
     vga_set_color(10, 0);
@@ -69,6 +69,13 @@ void kmain(void) {
         kputs("[    ] pas de disque LilOS : comptes et fichiers en RAM\n");
     else
         kprintf("[    ] %s\n", store_strerror(r));
+
+    /* le fichier du noyau s'arrete ou commence .bss ; .data a deja change */
+    r = update_init(__text_start, (uint32_t)(__data_start - __text_start));
+    if (r == UPDATE_TRIAL)
+        ok("nouvelle version à l'essai");
+    else if (r == UPDATE_REVERTED)
+        kputs("[    ] la mise à jour n'a pas démarré : retour à la version précédente\n");
 
     __asm__ volatile ("sti");
     kprintf("\nLilOS prêt. Tapez aide.\n\n");

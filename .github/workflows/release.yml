@@ -70,7 +70,7 @@ jobs:
       - name: Compilation et tests rapides
         run: |
           make all iso
-          make test-heap test-lib test-fs test-editor test-store test-sha test-ed25519 test-net
+          make test-heap test-lib test-fs test-editor test-store test-update test-sha test-ed25519 test-net
 
       - name: Signature
         env:
@@ -79,22 +79,28 @@ jobs:
           set -eu
           mkdir dist
           cp build/lilos.img build/lilos.iso dist/
+          cp build/kernel.bin dist/lilos.kernel
           cp release/lilos-release.pub.pem dist/
+
+          # manifeste lu par la commande miseajour
+          version="$(sed -n 's/^#define LILOS_VERSION "\(.*\)"/\1/p' kernel/lilos.h)"
+          printf 'LILOS-MAJ 1\nversion %s\ntaille %s\nsha256 %s\n' "$version" \
+            "$(stat -c %s dist/lilos.kernel)" "$(sha256sum dist/lilos.kernel | cut -d' ' -f1)" > dist/lilos.maj
 
           umask 077
           key="$RUNNER_TEMP/release-key.pem"
           printf '%s\n' "$SIGNING_KEY" > "$key"
-          for f in lilos.img lilos.iso; do
+          for f in lilos.img lilos.iso lilos.maj; do
             openssl pkeyutl -sign -rawin -inkey "$key" -in "dist/$f" -out "dist/$f.sig"
           done
           shred -u "$key"
 
           # la signature doit se vérifier avec la clé publique du dépôt
-          for f in lilos.img lilos.iso; do
+          for f in lilos.img lilos.iso lilos.maj; do
             openssl pkeyutl -verify -pubin -inkey release/lilos-release.pub.pem \
               -rawin -in "dist/$f" -sigfile "dist/$f.sig"
           done
-          (cd dist && sha256sum lilos.img lilos.img.sig lilos.iso lilos.iso.sig lilos-release.pub.pem > SHA256SUMS)
+          (cd dist && sha256sum lilos.img lilos.img.sig lilos.iso lilos.iso.sig lilos.kernel lilos.maj lilos.maj.sig lilos-release.pub.pem > SHA256SUMS)
 
       - name: Attestation de provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -102,6 +108,7 @@ jobs:
           subject-path: |
             dist/lilos.img
             dist/lilos.iso
+            dist/lilos.kernel
 
       - name: Publication
         run: |
@@ -110,7 +117,7 @@ jobs:
           cat > notes.md <<EOF
           ## LilOS ${TAG}
 
-          \`lilos.iso\` : pour une machine virtuelle, un CD ou une clé USB (mode BIOS). \`lilos.img\` : image disque brute.
+          \`lilos.iso\` : pour une machine virtuelle, un CD ou une clé USB (mode BIOS). \`lilos.img\` : image disque brute. \`lilos.kernel\`, \`lilos.maj\` et \`lilos.maj.sig\` : pour la commande \`miseajour\`.
 
           \`\`\`
           qemu-system-i386 -cdrom lilos.iso -nic user,model=rtl8139

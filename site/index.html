@@ -232,8 +232,8 @@ gh attestation verify lilos.img \
             </ul>
           </article>
           <article>
-            <h3>Demain, la mise à jour dans LilOS</h3>
-            <p>LilOS téléchargera sa propre mise à jour, en vérifiera la signature, l'écrira sur un second emplacement, puis redémarrera dessus avec retour arrière automatique. Le noyau sait déjà obtenir une adresse (DHCP), télécharger en HTTP, écrire sur un disque et vérifier une signature Ed25519. Il manque le second emplacement et la commande qui enchaîne le tout.</p>
+            <h3>Dans la prochaine version, la commande miseajour</h3>
+            <p>LilOS télécharge le nouveau noyau, vérifie sa signature Ed25519 et l'écrit dans un second emplacement. Il l'essaie une fois : si la nouvelle version ne va pas jusqu'à une session ouverte, le démarrage suivant reprend l'ancienne. Une version plus ancienne est refusée, même signée. Le HTTPS n'existe pas encore dans LilOS : les fichiers de la release passent par un petit serveur HTTP local.</p>
             <p><a href="https://github.com/abiyeenzo/lilos/blob/main/ROADMAP.md">Voir la feuille de route</a></p>
           </article>
         </div>

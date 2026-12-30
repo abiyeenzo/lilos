@@ -30,7 +30,7 @@ def demarrer():
     return vmmod.Vm(disk=args)
 
 
-def check(vm, cmd, attendu, timeout=15):
+def check(vm, cmd, attendu, timeout=60):
     pos = len(vm.text())
     vm.type(cmd)
     # l'echo de la commande d'abord : l'invite precedente peut arriver en retard

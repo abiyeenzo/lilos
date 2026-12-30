@@ -13,7 +13,7 @@ size="$(stat -c %s "$kernel")"
 
 # CD : un secteur de 2048 octets chargé par le BIOS, puis le noyau
 mkdir -p "$tmp/cd/racine"
-nasm -f bin -DCD -DKERNEL_SECTORS=$(( (size + 2047) / 2048 )) "$asm" -o "$tmp/cd/racine/lilos.bin"
+nasm -i "$(dirname "$0")/" -f bin -DCD -DKERNEL_SECTORS=$(( (size + 2047) / 2048 )) "$asm" -o "$tmp/cd/racine/lilos.bin"
 cat "$kernel" >> "$tmp/cd/racine/lilos.bin"
 truncate -s %2048 "$tmp/cd/racine/lilos.bin"
 cp "$(dirname "$0")/../LICENSE" "$tmp/cd/racine/LICENSE"
@@ -41,7 +41,7 @@ dd if="$tmp/lilos.iso" of="$tmp/date" bs=1 skip=$(( racine + 18 )) count=7 statu
 dd if="$tmp/date" of="$tmp/lilos.iso" bs=1 seek=$(( racine + 52 )) conv=notrunc status=none
 catalogue="$(u32 $(( 17 * 2048 + 71 )))"
 fichier="$(u32 $(( catalogue * 2048 + 40 )))"
-nasm -f bin -DKERNEL_LBA=$(( (fichier + 1) * 4 )) -DKERNEL_SECTORS=$(( (size + 511) / 512 )) "$asm" -o "$tmp/usb.bin"
+nasm -i "$(dirname "$0")/" -f bin -DKERNEL_LBA=$(( (fichier + 1) * 4 )) -DKERNEL_SECTORS=$(( (size + 511) / 512 )) "$asm" -o "$tmp/usb.bin"
 dd if="$tmp/usb.bin" of="$tmp/lilos.iso" conv=notrunc status=none
 
 mv "$tmp/lilos.iso" "$iso"

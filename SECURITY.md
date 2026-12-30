@@ -25,12 +25,15 @@ LilOS est un système d'exploitation pédagogique. Il n'a pas été audité et n
 - **Droits** : propriétaire et droits de lecture et d'écriture sur chaque fichier, appliqués aussi aux appels système. Les commandes qui exposent ou modifient le noyau sont réservées à root. Un utilisateur ne peut pas dépasser 12 fichiers sur 32, et 8 places restent à root.
 - **Pilote réseau** : le DMA de réception ne peut pas sortir de son tampon (anneau sans WRAP, les trames coupées en fin d'anneau sont recollées par le pilote). Les trames invalides ou surdimensionnées sont sautées, sans réinitialiser la carte.
 - **Réseau** : sommes de contrôle et longueurs vérifiées, fragments ignorés, pas de réponse aux requêtes en diffusion (smurf), réponses ARP acceptées seulement si elles répondent à une requête émise, requêtes ARP reçues sans effet sur les adresses déjà connues, la passerelle et le DNS, réponses DNS validées (identifiant, serveur, port source aléatoire, question, bornes).
+- **Mise à jour** : `miseajour` est réservée à root et ne suit qu'un manifeste signé par la clé de release, qui fixe la version, la taille et l'empreinte SHA-256 du noyau. Une version égale ou antérieure à la plus haute déjà confirmée est refusée. Rien n'est écrit avant ces contrôles, et seul l'emplacement inactif est modifié. Le nouveau noyau n'a droit qu'à un essai : sans session ouverte, le démarrage suivant reprend l'ancien.
 - **HTTP** : taille du corps bornée avant lecture, en-têtes limités à 8 Ko et 512 octets par ligne. Les réponses ambiguës (longueurs contradictoires, `Transfer-Encoding`, en-têtes repliés, corps plus long qu'annoncé), les redirections et les réponses incomplètes sont refusées. L'adresse demandée ne peut pas injecter d'en-tête.
 - **TCP** : numéro de séquence initial et port source aléatoires. Un RST n'est accepté qu'avec le numéro exact attendu, un SYN sur une connexion ouverte est refusé (RFC 5961), et les réponses à ces segments sont limitées à une par centième de seconde. Aucune connexion entrante, aucune réponse sur un port fermé.
 
 ## Tests d'attaque
 
 - `make test-attack` : 50 attaques lancées depuis un processus utilisateur non privilégié (appels système avec pointeurs hostiles, instructions privilégiées, accès aux ports, drapeaux CPU, débordements). Chaque attaque doit être refusée ou tuer le processus, et le système doit continuer à fonctionner.
+- `make test-update` : coupure de courant simulée après chaque secteur écrit par une mise à jour, et 400 000 manifestes mutés.
+- `make test-maj` : mise à jour complète dans QEMU avec une clé jetable, noyau qui ne démarre pas, fichiers modifiés, mauvaise clé, ancienne version.
 - `make test-netattack` : un script joue le rôle du réseau et envoie à la VM des paquets hostiles (ARP empoisonné, ping en diffusion, fragments, sommes fausses, inondation, 6000 trames mutées, trames surdimensionnées, fausses réponses DNS, RST et données TCP forgés).
 - `make test-net` : le client TCP échange des données avec un serveur simulé qui perd, double, mélange et abîme les trames, et le client HTTP lit 400 000 réponses mutées.
 - Failles trouvées et corrigées par ces tests : ports d'E/S accessibles depuis le ring 3 (espionnage du clavier, arrêt du système), débordement DMA possible du tampon de réception, réinitialisation incohérente du pilote.
@@ -43,6 +46,7 @@ LilOS est un système d'exploitation pédagogique. Il n'a pas été audité et n
 - L'aléa des adresses ne couvre que la pile des programmes : leur code et le noyau sont à des adresses fixes. Les programmes utilisateur n'ont pas de canari.
 - L'entropie (sels, identifiants DNS) vient du compteur de cycles et des ticks : suffisante pour des valeurs distinctes, pas pour de la cryptographie forte.
 - L'ARP n'authentifie pas : un attaquant sur le même réseau local peut répondre à une requête légitime avant la bonne machine.
+- Mise à jour : quelqu'un placé sur le réseau peut cacher l'existence d'une nouvelle version, pas en faire accepter une fausse. La plus haute version confirmée est gardée sur le disque système : qui peut écrire sur ce disque peut la changer, comme il peut changer le noyau.
 - DNS en clair, sans DNSSEC. TCP sans TLS : quelqu'un placé sur le chemin peut lire et modifier les échanges.
 - TCP est un client réduit : une seule connexion, sortante, un segment en vol, fenêtre de 5840 octets sans mise à l'échelle, segments en désordre jetés puis renvoyés. Une fenêtre distante fermée plus de 30 secondes coupe la connexion.
 - Sans disque préparé, les comptes vivent en RAM et se recréent à chaque démarrage.

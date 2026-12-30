@@ -10,6 +10,7 @@ Les versions suivent [SemVer](https://semver.org/lang/fr/). Chaque image publié
 - Dossiers (`dossier`, `aller`, `ou`) avec propriétaire et droits.
 - Éditeur de texte plein écran (`editer`).
 - Plusieurs programmes à la fois : `lancer <nom> &` en arrière-plan, `processus` pour les lister, `tuer` pour en arrêter un.
+- Mise à jour du noyau depuis LilOS (`miseajour <adresse>`) : manifeste signé, deux emplacements, retour automatique à la version précédente si la nouvelle ne démarre pas. L'image disque change de disposition : une image 0.4.1 ou antérieure doit être remplacée une dernière fois à la main.
 - Client HTTP et commande `http <adresse> [fichier]`.
 - Client TCP et commande `tcp <nom> <port> [texte]`.
 - README en anglais et en français.

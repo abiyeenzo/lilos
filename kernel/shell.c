@@ -500,6 +500,54 @@ static void cmd_http(int argc, char **argv) {
     kfree(buf);
 }
 
+/* --- mise a jour --- */
+
+static int fetch(const char *base, const char *file, uint8_t *buf, uint32_t max, uint32_t *len) {
+    char url[256];
+    int status;
+    uint32_t n = strlen(base), m = strlen(file);
+    if (n + m + 1 >= sizeof(url)) { kputs("adresse trop longue\n"); return 0; }
+    memcpy(url, base, n);
+    if (n && url[n - 1] != '/') url[n++] = '/';
+    memcpy(url + n, file, m + 1);
+    int r = http_get(url, buf, max, len, &status);
+    if (r == HTTP_ESTATUS) kprintf("%s : le serveur répond %d\n", file, status);
+    else if (r) kprintf("%s : %s\n", file, http_strerror(r));
+    return !r;
+}
+
+static void cmd_update(int argc, char **argv) {
+    int slot, armed;
+    if (argc > 2) { kputs("usage : miseajour [adresse du dossier]\n"); return; }
+    int r = update_status(&slot, &armed);
+    if (r < 0) { kprintf("miseajour : %s\n", update_strerror(r)); return; }
+    if (argc == 1) {
+        kprintf("version %s, emplacement %c%s\n", LILOS_VERSION, 'A' + slot, r ? ", à l'essai" : "");
+        if (armed) kputs("une nouvelle version sera essayée au prochain démarrage\n");
+        return;
+    }
+
+    char text[256];
+    uint8_t sig[65];
+    uint32_t len, slen;
+    struct manifest m;
+    if (!fetch(argv[1], "lilos.maj", (uint8_t *)text, sizeof(text) - 1, &len) ||
+        !fetch(argv[1], "lilos.maj.sig", sig, sizeof(sig), &slen)) return;
+    text[len] = 0;
+    r = slen == 64 ? update_check(text, len, sig, &m) : UPDATE_ESIG;
+    if (r) { kprintf("miseajour : %s\n", update_strerror(r)); return; }
+
+    kprintf("version %s, %u Ko\n", m.version, m.size / 1024);
+    uint8_t *image = kmalloc((m.size + 511) & ~511u);
+    if (!image) { kputs("mémoire insuffisante\n"); return; }
+    if (fetch(argv[1], "lilos.kernel", image, m.size, &len)) {
+        r = update_install(image, len, &m);
+        if (r) kprintf("miseajour : %s\n", update_strerror(r));
+        else kprintf("version %s installée, tapez redemarrer pour l'essayer\n", m.version);
+    }
+    kfree(image);
+}
+
 static void cmd_ping(int argc, char **argv) {
     uint32_t ip, rtt;
     if (argc != 2) { kputs("usage : ping <adresse ou nom>\n"); return; }
@@ -915,6 +963,7 @@ static const struct command commands[] = {
     { "memtest", NULL, "teste l'allocateur mémoire", cmd_memtest, 0 },
     { "historique", "history", "dernières commandes", cmd_history, 0 },
     { "disque", "disk", "disques et données conservées : disque [preparer <numéro> oui]", cmd_disk, 0 },
+    { "miseajour", "update", "met à jour le noyau : miseajour [adresse du dossier]", cmd_update, 1 },
     { "redemarrer", "reboot", "redémarre la machine", cmd_reboot, 1 },
     { "eteindre", "halt", "éteint (QEMU) ou arrête le processeur", cmd_halt, 1 },
     { "panic", NULL, "provoque un kernel panic", cmd_panic, 1 },
@@ -989,6 +1038,10 @@ void shell_run(uint32_t uid) {
     hist_count = 0;
     fs_chdir("/", uid);
     memset(history, 0, sizeof(history));
+
+    int r = update_confirm();                       /* une session s'ouvre : cette version fonctionne */
+    if (r > 0) kputs("mise à jour confirmée\n");
+    else if (r < 0) kprintf("miseajour : %s\n", update_strerror(r));
 
     while (!logout_req) {
         user_reap();
