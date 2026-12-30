@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdarg.h>
 
-#define LILOS_VERSION "0.5.0"
+#define LILOS_VERSION "0.5.1"
 
 #define TIMER_HZ     100
 #define HEAP_START   0x100000u
