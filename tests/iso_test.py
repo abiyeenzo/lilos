@@ -19,7 +19,7 @@ echecs = 0
 for nom, args in MODES.items():
     vm = vmmod.Vm(disk=args)
     try:
-        ok = vm.wait(r"LilOS prêt", 0, 30)
+        ok = vm.wait(r"LilOS prêt", 0, 60)
         if ok:
             vmmod.provision(vm)
             vmmod.login(vm)

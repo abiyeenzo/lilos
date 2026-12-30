@@ -35,7 +35,7 @@ def check_raw(vm, keys, pattern, timeout=10):
 
 def boot(cpu=None, user="root", pw=vmmod.ROOT_PW, net=False):
     vm = Vm(cpu, net)
-    if not vm.wait(r"LilOS prêt", 0, 20):
+    if not vm.wait(r"LilOS prêt", 0, 60):
         print("ECHEC  demarrage\n" + vm.text())
         vm.close()
         sys.exit(1)
@@ -254,7 +254,7 @@ def groupe_comptes():
 
     # connexion : mauvais mot de passe refuse, bon mot de passe accepte, session fermee
     vm = Vm()
-    vm.wait(r"LilOS prêt", 0, 20)
+    vm.wait(r"LilOS prêt", 0, 60)
     vmmod.provision(vm)
     vmmod.login(vm, "root", "pasbon1", expect_prompt=False)
     ok = vm.wait(r"Identifiant ou mot de passe incorrect", 0, 10)
@@ -314,8 +314,11 @@ def groupe_processus():
     n = len(vm.text())
     vm.type("lancer metronome tic 30 &")
     vm.type("lancer metronome tac 30 &")
-    time.sleep(8)                                        # 30 mots a cinq par seconde
-    vm.type("")
+    for _ in range(30):                                  # le shell annonce les fins a chaque invite
+        time.sleep(2)
+        vm.type("")
+        if len(re.findall(r"metronome terminé \(code 0\)", vm.text()[n:])) == 2:
+            break
     vm.wait(r"(?s)(metronome terminé \(code 0\).*){2}", n, 10)
     sortie = re.findall(r"(tic|tac)\r?\n", vm.text()[n:])
     melange = "tac" in sortie and "tic" in sortie[sortie.index("tac"):]

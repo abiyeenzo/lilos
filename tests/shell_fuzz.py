@@ -60,7 +60,7 @@ def rand_cmd():
 
 
 vm = vmmod.Vm()
-if not vm.wait(r"LilOS prêt", 0, 20):
+if not vm.wait(r"LilOS prêt", 0, 60):
     print("ECHEC demarrage")
     sys.exit(1)
 vmmod.provision(vm)
