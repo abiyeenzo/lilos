@@ -25,7 +25,7 @@ OBJS  := $(BUILD)/entry.o $(patsubst kernel/%.c,$(BUILD)/%.o,$(C_SRC)) $(USER_OB
 QEMU      := qemu-system-i386
 QEMU_DISK := -drive format=raw,file=$(BUILD)/lilos.img -nic user,model=rtl8139
 
-.PHONY: all iso test-iso test-repro test-editor run run-serial test-heap test-lib test-fs test-store test-disk test-sha test-ed25519 test-net test-attack test-netattack fuzz-shell test clean
+.PHONY: all iso test-iso test-repro test-editor run run-serial test-heap test-lib test-fs test-store test-disk test-update test-maj test-sha test-ed25519 test-net test-attack test-netattack fuzz-shell test clean
 
 all: $(BUILD)/lilos.img
 
@@ -66,14 +66,18 @@ $(BUILD)/kernel.elf: $(OBJS) linker.ld
 $(BUILD)/kernel.bin: $(BUILD)/kernel.elf
 	$(OBJCOPY) -O binary $< $@
 
-$(BUILD)/boot.bin: bootloader/bootloader.asm $(BUILD)/kernel.bin
-	$(AS) -f bin -DKERNEL_SECTORS=$$(( ($$(stat -c %s $(BUILD)/kernel.bin) + 511) / 512 )) $< -o $@
+$(BUILD)/boot.bin: bootloader/bootloader.asm bootloader/layout.inc | $(BUILD)
+	$(AS) -i bootloader/ -f bin $< -o $@
 
-$(BUILD)/lilos.img: $(BUILD)/boot.bin $(BUILD)/kernel.bin
-	cat $(BUILD)/boot.bin $(BUILD)/kernel.bin > $@
-	truncate -s %512 $@
+$(BUILD)/control.bin: bootloader/control.asm bootloader/layout.inc $(BUILD)/kernel.bin
+	$(AS) -i bootloader/ -f bin -DKERNEL_SECTORS=$$(( ($$(stat -c %s $(BUILD)/kernel.bin) + 511) / 512 )) $< -o $@
 
-$(BUILD)/lilos.iso: bootloader/iso.sh bootloader/bootloader.asm $(BUILD)/kernel.bin
+# deux emplacements de 512 Ko, le second vide (voir bootloader/layout.inc)
+$(BUILD)/lilos.img: $(BUILD)/boot.bin $(BUILD)/control.bin $(BUILD)/kernel.bin
+	cat $^ > $@
+	truncate -s $$(( (8 + 2 * 1024) * 512 )) $@
+
+$(BUILD)/lilos.iso: bootloader/iso.sh bootloader/bootloader.asm bootloader/layout.inc $(BUILD)/kernel.bin
 	sh bootloader/iso.sh $(BUILD)/kernel.bin $@
 
 iso: $(BUILD)/lilos.iso
@@ -122,6 +126,13 @@ test-store: | $(BUILD)
 
 test-disk: all
 	python3 tests/disk_test.py $(BUILD)/lilos.img
+
+test-update: | $(BUILD)
+	gcc -O1 -g -w -Ikernel -fsanitize=address,undefined tests/update_fuzz.c kernel/sha256.c kernel/string.c -o $(BUILD)/update_fuzz
+	$(BUILD)/update_fuzz
+
+test-maj:
+	python3 tests/update_test.py
 
 test-sha: | $(BUILD)
 	gcc -O1 -g -w -Ikernel -fsanitize=address,undefined tests/sha_test.c kernel/sha256.c kernel/string.c -o $(BUILD)/sha_test

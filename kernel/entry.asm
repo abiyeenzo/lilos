@@ -6,6 +6,8 @@ extern kmain
 extern isr_handler
 extern __bss_start
 extern __bss_end
+extern boot_magic
+extern boot_slot
 
 section .text.entry
 global _start
@@ -13,11 +15,14 @@ _start:
     cli
     mov esp, 0x90000
     cld
+    mov esi, eax                   ; transmis par le bootloader
     mov edi, __bss_start
     mov ecx, __bss_end
     sub ecx, edi
     xor eax, eax
     rep stosb
+    mov [boot_magic], esi
+    mov [boot_slot], ebx
     call kmain
 .hang:
     cli

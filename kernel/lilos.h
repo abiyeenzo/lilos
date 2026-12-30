@@ -306,6 +306,26 @@ void sha512_final(struct sha512 *s, uint8_t out[64]);
 void sha512(const void *data, uint32_t len, uint8_t out[64]);
 int  ed25519_verify(const uint8_t sig[64], const void *msg, uint32_t len, const uint8_t pk[32]);
 int  release_verify(const void *img, uint32_t len, const uint8_t sig[64]);
+
+/* --- update.c : noyau sur deux emplacements --- */
+#define UPDATE_TRIAL     1              /* cette version est a l'essai */
+#define UPDATE_REVERTED  2              /* l'essai precedent a echoue */
+#define UPDATE_ENODISK   (-1)
+#define UPDATE_ESIG      (-2)
+#define UPDATE_EMANIFEST (-3)
+#define UPDATE_EOLD      (-4)
+#define UPDATE_EIMAGE    (-5)
+#define UPDATE_ETRIAL    (-6)
+#define UPDATE_EIO       (-7)
+struct manifest { char version[12]; uint32_t number, size; uint8_t sum[32]; };
+uint32_t version_number(const char *s);
+int  manifest_parse(const char *p, uint32_t len, struct manifest *m);
+int  update_init(const void *start, uint32_t len);
+int  update_confirm(void);
+int  update_check(const char *text, uint32_t len, const uint8_t sig[64], struct manifest *m);
+int  update_install(uint8_t *image, uint32_t len, const struct manifest *m);
+int  update_status(int *slot, int *armed);
+const char *update_strerror(int r);
 const uint8_t *release_pubkey_bytes(void);
 
 /* --- sha256.c, users.c --- */
