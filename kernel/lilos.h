@@ -185,8 +185,6 @@ int  fs_import(const uint8_t *in, uint32_t len);
 const char *fs_strerror(int err);
 
 /* --- user.c : processus en mode utilisateur --- */
-#define USER_BASE   0x40000000u
-#define USER_END    0x40100000u
 #define USER_KILLED  (-2)
 #define USER_FAULTED (-3)
 #define USER_NOSLOT  (-4)

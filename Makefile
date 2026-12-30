@@ -51,7 +51,7 @@ $(BUILD)/user/%.o: user/%.c user/ulib.h | $(BUILD)/user
 	$(CC) $(UCFLAGS) -c $< -o $@
 
 $(BUILD)/user/%.elf: $(BUILD)/user/crt0.o $(BUILD)/user/%.o user/user.ld
-	$(LD) -m elf_i386 -T user/user.ld -nostdlib -z noexecstack --build-id=none -o $@ $(BUILD)/user/crt0.o $(BUILD)/user/$*.o
+	$(LD) -m elf_i386 -T user/user.ld -nostdlib -pie --no-dynamic-linker -z notext -z noexecstack --build-id=none -o $@ $(BUILD)/user/crt0.o $(BUILD)/user/$*.o
 
 $(BUILD)/user/%.bin: $(BUILD)/user/%.elf
 	$(OBJCOPY) -O binary $< $@

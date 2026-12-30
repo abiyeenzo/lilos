@@ -190,7 +190,13 @@ def groupe_comptes():
     check(vm, "lancer inconnu", r"programme inconnu")
     # isolation : le processus ne peut ni lire le noyau ni ecrire dans son code
     check(vm, "lancer noyau", r"processus noyau \(pid \d+\) tué : Défaut de page à l'adresse 00010000")
-    check(vm, "lancer ecrase", r"processus ecrase \(pid \d+\) tué : Défaut de page à l'adresse 40000100")
+    ecrase = r"processus ecrase \(pid \d+\) tué : Défaut de page à l'adresse ([4-7][0-9a-f]{7})"
+    for _ in range(4):
+        check(vm, "lancer ecrase", ecrase)
+    codes = set(re.findall(ecrase, vm.text()))
+    print(("ok     " if len(codes) >= 3 else "ECHEC  ") + f"adresse du code aleatoire : {sorted(codes)}")
+    if len(codes) < 3:
+        failures.append("code aleatoire")
     check(vm, "lancer moi", r"uid=1000")                             # le systeme tient toujours
     since = len(vm.text())
     vm.type("lancer saisie")
