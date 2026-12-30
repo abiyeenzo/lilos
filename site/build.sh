@@ -30,15 +30,20 @@ case "$mode" in
   --image)
     img="${3:?chemin de l'image}"
     [ -f "$img" ] || fail "image introuvable : $img"
+    iso="${img%.img}.iso"
+    [ -f "$iso" ] || fail "ISO introuvable : $iso (make iso)"
     ;;
   --release)
     base="https://github.com/$REPO/releases/latest/download"
-    curl -fsSL --retry 3 -o "$work/lilos.img" "$base/lilos.img" || fail "pas de release publiée"
-    curl -fsSL --retry 3 -o "$work/lilos.img.sig" "$base/lilos.img.sig" || fail "signature absente"
-    openssl pkeyutl -verify -pubin -inkey "$root/release/lilos-release.pub.pem" \
-      -rawin -in "$work/lilos.img" -sigfile "$work/lilos.img.sig" >/dev/null \
-      || fail "signature de la release invalide : image refusée"
+    for f in lilos.img lilos.iso; do
+      curl -fsSL --retry 3 -o "$work/$f" "$base/$f" || fail "$f absent de la dernière release"
+      curl -fsSL --retry 3 -o "$work/$f.sig" "$base/$f.sig" || fail "signature de $f absente"
+      openssl pkeyutl -verify -pubin -inkey "$root/release/lilos-release.pub.pem" \
+        -rawin -in "$work/$f" -sigfile "$work/$f.sig" >/dev/null \
+        || fail "signature de $f invalide : release refusée"
+    done
     img="$work/lilos.img"
+    iso="$work/lilos.iso"
     ;;
   *) fail "option inconnue : $mode" ;;
 esac
@@ -68,6 +73,8 @@ if [ "$mode" = --image ] && [ -f "$root/build/kernel.elf" ]; then
   python3 "$root/site/gen-memoire.py" "$out/memoire.js"
 fi
 cp "$img" "$out/demo/lilos.img"
+cp "$iso" "$out/lilos.iso"
+(cd "$out" && sha256sum lilos.iso > lilos.iso.sha256)
 cp "$work/v86/package/build/libv86.js" "$work/v86/package/build/v86.wasm" "$out/demo/"
 cp "$work/seabios.bin" "$work/vgabios.bin" "$out/demo/"
 cp "$work/v86/package/LICENSE" "$out/demo/LICENSE-v86.txt"

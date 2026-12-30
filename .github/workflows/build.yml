@@ -49,6 +49,7 @@ jobs:
           - { nom: réseau, commande: python3 tests/qemu_test.py build/lilos.img reseau }
           - { nom: attaques ring 3, commande: make test-attack }
           - { nom: attaques réseau, commande: make test-netattack }
+          - { nom: ISO (CD et clé USB), commande: make test-iso }
           - { nom: fuzz du shell, commande: make fuzz-shell SEED=7 ROUNDS=40 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,7 +57,7 @@ jobs:
       - name: Dépendances
         run: |
           sudo apt-get update
-          sudo apt-get install -y nasm gcc-multilib qemu-system-x86
+          sudo apt-get install -y nasm gcc-multilib genisoimage qemu-system-x86
 
       - name: Compilation
         run: make

@@ -4,6 +4,10 @@ Les versions suivent [SemVer](https://semver.org/lang/fr/). Chaque image publié
 
 ## À venir
 
+### Ajouts
+
+- Image ISO qui démarre depuis un CD, une machine virtuelle ou une clé USB (`make iso`).
+
 ### Sécurité
 
 - Un utilisateur pouvait occuper les 32 places du système de fichiers et empêcher tous les autres, root compris, de créer un fichier. Chacun est limité à 12 fichiers et 8 places restent réservées à root.

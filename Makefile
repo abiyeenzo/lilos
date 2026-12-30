@@ -25,7 +25,7 @@ OBJS  := $(BUILD)/entry.o $(patsubst kernel/%.c,$(BUILD)/%.o,$(C_SRC)) $(USER_OB
 QEMU      := qemu-system-i386
 QEMU_DISK := -drive format=raw,file=$(BUILD)/lilos.img -nic user,model=rtl8139
 
-.PHONY: all run run-serial test-heap test-lib test-fs test-sha test-ed25519 test-net test-attack test-netattack fuzz-shell test clean
+.PHONY: all iso test-iso run run-serial test-heap test-lib test-fs test-sha test-ed25519 test-net test-attack test-netattack fuzz-shell test clean
 
 all: $(BUILD)/lilos.img
 
@@ -71,6 +71,14 @@ $(BUILD)/boot.bin: bootloader/bootloader.asm $(BUILD)/kernel.bin
 $(BUILD)/lilos.img: $(BUILD)/boot.bin $(BUILD)/kernel.bin
 	cat $(BUILD)/boot.bin $(BUILD)/kernel.bin > $@
 	truncate -s %512 $@
+
+$(BUILD)/lilos.iso: bootloader/iso.sh bootloader/bootloader.asm $(BUILD)/kernel.bin
+	sh bootloader/iso.sh $(BUILD)/kernel.bin $@
+
+iso: $(BUILD)/lilos.iso
+
+test-iso: iso
+	python3 tests/iso_test.py $(BUILD)/lilos.iso
 
 run: $(BUILD)/lilos.img
 	$(QEMU) $(QEMU_DISK)

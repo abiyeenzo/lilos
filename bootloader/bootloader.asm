@@ -1,6 +1,8 @@
 ; Bootloader x86 (BIOS) : charge le kernel par LBA, active A20,
 ; passe en mode protege 32 bits et saute au kernel.
 ; Assemble avec : nasm -f bin -DKERNEL_SECTORS=<n> bootloader.asm
+; -DKERNEL_LBA=<n> : position du noyau (1 par defaut, juste apres ce secteur)
+; -DCD : variante El Torito, secteurs de 2048 octets (voir iso.sh)
 
 %ifndef KERNEL_SECTORS
 %error "KERNEL_SECTORS doit etre defini (-DKERNEL_SECTORS=n)"
@@ -8,10 +10,29 @@
 
 KERNEL_SEG   equ 0x1000            ; segment de chargement (adresse physique 0x10000)
 KERNEL_ADDR  equ 0x10000
-CHUNK        equ 32                ; secteurs par lecture (16 Ko, evite les frontieres de 64 Ko)
+
+; 16 Ko par lecture, evite les frontieres de 64 Ko
+%ifdef CD
+SECTOR       equ 2048
+%else
+SECTOR       equ 512
+%endif
+CHUNK        equ 16384 / SECTOR
+
+%ifndef KERNEL_LBA
+%define KERNEL_LBA 1
+%endif
 
 org 0x7C00
 bits 16
+
+%ifdef CD
+    jmp start
+    times 8 - ($ - $$) db 0
+bi_pvd:     dd 0                   ; table remplie par genisoimage (-boot-info-table)
+bi_file:    dd 0                   ; position de ce fichier sur le CD
+    times 64 - ($ - $$) db 0
+%endif
 
 start:
     cli
@@ -29,6 +50,7 @@ start:
     mov si, msg_boot
     call print
 
+%ifndef CD
     ; Les extensions INT 13h (lecture LBA) sont necessaires
     mov ah, 0x41
     mov bx, 0x55AA
@@ -37,9 +59,16 @@ start:
     jc  no_ext
     cmp bx, 0xAA55
     jne no_ext
+%endif
 
     mov word [remaining], KERNEL_SECTORS
-    mov dword [dap_lba], 1
+%ifdef CD
+    mov eax, [bi_file]
+    inc eax
+    mov [dap_lba], eax
+%else
+    mov dword [dap_lba], KERNEL_LBA
+%endif
     mov word [dap_seg], KERNEL_SEG
 
 .load:
@@ -59,7 +88,7 @@ start:
     movzx eax, word [dap_count]
     add [dap_lba], eax
     sub [remaining], ax
-    shl ax, 5                      ; 32 paragraphes par secteur de 512 octets
+    imul ax, ax, SECTOR / 16       ; en paragraphes
     add [dap_seg], ax
     jmp .load
 
@@ -96,9 +125,11 @@ print:
 .done:
     ret
 
+%ifndef CD
 no_ext:
     mov si, msg_noext
     jmp fatal
+%endif
 disk_error:
     mov si, msg_disk
 fatal:
@@ -155,3 +186,6 @@ gdt_descriptor:
 
 times 510 - ($ - $$) db 0
 dw 0xAA55
+%ifdef CD
+times 2048 - ($ - $$) db 0
+%endif
