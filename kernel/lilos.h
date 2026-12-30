@@ -131,6 +131,8 @@ void rtc_read(struct rtc_time *t);
 
 /* --- fs.c (systeme de fichiers en RAM) --- */
 #define FS_MAX_FILES 32
+#define FS_USER_FILES 12            /* par utilisateur */
+#define FS_ROOT_FILES 8             /* places gardees pour root */
 #define FS_NAME_MAX  24
 #define FS_FILE_MAX  4096
 #define FS_OK      0

@@ -2,6 +2,12 @@
 
 Les versions suivent [SemVer](https://semver.org/lang/fr/). Chaque image publiée est signée, voir [Vérifier une release](https://abiyeenzo.github.io/lilos/docs.html).
 
+## À venir
+
+### Sécurité
+
+- Un utilisateur pouvait occuper les 32 places du système de fichiers et empêcher tous les autres, root compris, de créer un fichier. Chacun est limité à 12 fichiers et 8 places restent réservées à root.
+
 ## 0.4.0 (30 décembre 2026)
 
 ### Sécurité
