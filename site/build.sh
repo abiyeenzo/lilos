@@ -59,9 +59,14 @@ done
 # --- assemblage ---------------------------------------------------------------
 rm -rf "$out"
 mkdir -p "$out/demo"
-for f in index.html docs.html 404.html style.css app.js favicon.svg; do
+for f in index.html docs.html 404.html style.css app.js scene.js memoire.js favicon.svg apercu.png; do
   cp "$root/site/$f" "$out/$f"
 done
+cp -r "$root/site/polices" "$out/polices"
+# Noyau compile sur place : la carte memoire 3D est celle de cette image
+if [ "$mode" = --image ] && [ -f "$root/build/kernel.elf" ]; then
+  python3 "$root/site/gen-memoire.py" "$out/memoire.js"
+fi
 cp "$img" "$out/demo/lilos.img"
 cp "$work/v86/package/build/libv86.js" "$work/v86/package/build/v86.wasm" "$out/demo/"
 cp "$work/seabios.bin" "$work/vgabios.bin" "$out/demo/"
