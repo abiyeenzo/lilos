@@ -49,6 +49,15 @@ void kmain(void) {
     else
         kputs("[    ] pas de carte réseau RTL8139\n");
 
+    ata_init();
+    int r = store_init();
+    if (r == STORE_OK)
+        ok("disque LilOS : comptes et fichiers chargés");
+    else if (r == STORE_ENONE)
+        kputs("[    ] pas de disque LilOS : comptes et fichiers en RAM\n");
+    else
+        kprintf("[    ] %s\n", store_strerror(r));
+
     __asm__ volatile ("sti");
     kprintf("\nLilOS prêt. Tapez aide.\n\n");
 

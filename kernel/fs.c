@@ -13,6 +13,7 @@ struct file {
 };
 
 static struct file files[FS_MAX_FILES];
+uint32_t fs_changes;
 
 static int valid_name(const char *n) {
     size_t len = strlen(n);
@@ -84,6 +85,7 @@ int fs_write(const char *name, const void *data, uint32_t len, int append, uint3
     f->data = buf;
     f->size = total;
     f->used = 1;
+    fs_changes++;
     return FS_OK;
 }
 
@@ -102,6 +104,7 @@ int fs_remove(const char *name, uint32_t uid) {
     if (uid != 0 && f->uid != uid) return FS_EPERM;
     kfree(f->data);
     memset(f, 0, sizeof(*f));
+    fs_changes++;
     return FS_OK;
 }
 
@@ -118,6 +121,7 @@ int fs_chmod(const char *name, uint8_t mode, uint32_t uid) {
     if (!f) return FS_ENOENT;
     if (uid != 0 && f->uid != uid) return FS_EPERM;
     f->mode = mode & 077;
+    fs_changes++;
     return FS_OK;
 }
 
@@ -126,6 +130,7 @@ int fs_chown(const char *name, uint32_t new_uid, uint32_t uid) {
     if (!f) return FS_ENOENT;
     if (uid != 0) return FS_EPERM;
     f->uid = new_uid;
+    fs_changes++;
     return FS_OK;
 }
 
@@ -149,8 +154,69 @@ void fs_remove_owned_by(uint32_t uid) {
         if (files[i].used && files[i].uid == uid) {
             kfree(files[i].data);
             memset(&files[i], 0, sizeof(files[i]));
+            fs_changes++;
         }
     }
+}
+
+/* --- copie sur disque : nombre, puis pour chaque fichier nom, uid, droits, taille, donnees --- */
+
+#define REC_HEAD (FS_NAME_MAX + 12)
+
+uint32_t fs_export(uint8_t *out, uint32_t max) {
+    uint32_t n = 0, at = 4;
+    for (int i = 0; i < FS_MAX_FILES; i++) {
+        const struct file *f = &files[i];
+        if (!f->used || at + REC_HEAD + f->size > max) continue;
+        uint32_t meta[3] = { f->uid, f->mode, f->size };
+        memset(out + at, 0, FS_NAME_MAX);
+        memcpy(out + at, f->name, strlen(f->name));
+        memcpy(out + at + FS_NAME_MAX, meta, sizeof(meta));
+        memcpy(out + at + REC_HEAD, f->data, f->size);
+        at += REC_HEAD + f->size;
+        n++;
+    }
+    memcpy(out, &n, 4);
+    return at;
+}
+
+/* Remplace tous les fichiers. En cas d'erreur, aucun fichier n'est charge. */
+int fs_import(const uint8_t *in, uint32_t len) {
+    uint32_t n, at = 4;
+    if (len < 4) return 0;
+    memcpy(&n, in, 4);
+    if (n > FS_MAX_FILES) return 0;
+
+    for (int i = 0; i < FS_MAX_FILES; i++)
+        if (files[i].used) kfree(files[i].data);
+    memset(files, 0, sizeof(files));
+
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t meta[3];
+        char name[FS_NAME_MAX];
+        if (len - at < REC_HEAD) goto bad;
+        memcpy(name, in + at, FS_NAME_MAX);
+        memcpy(meta, in + at + FS_NAME_MAX, sizeof(meta));
+        at += REC_HEAD;
+        if (name[FS_NAME_MAX - 1] || !valid_name(name) || find(name) ||
+            meta[1] > 077 || meta[2] > FS_FILE_MAX || meta[2] > len - at) goto bad;
+        uint8_t *data = kmalloc(meta[2] ? meta[2] : 1);
+        if (!data) goto bad;
+        memcpy(data, in + at, meta[2]);
+        at += meta[2];
+        strncpy(files[i].name, name, FS_NAME_MAX - 1);
+        files[i].data = data;
+        files[i].uid = meta[0];
+        files[i].mode = (uint8_t)meta[1];
+        files[i].size = meta[2];
+        files[i].used = 1;
+    }
+    if (at == len) return 1;
+bad:
+    for (int i = 0; i < FS_MAX_FILES; i++)
+        if (files[i].used) kfree(files[i].data);
+    memset(files, 0, sizeof(files));
+    return 0;
 }
 
 const char *fs_strerror(int err) {

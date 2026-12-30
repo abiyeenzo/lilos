@@ -2,6 +2,12 @@
 
 Les versions suivent [SemVer](https://semver.org/lang/fr/). Chaque image publiée est signée, voir [Vérifier une release](https://abiyeenzo.github.io/lilos/docs.html).
 
+## À venir
+
+### Ajouts
+
+- Comptes et fichiers conservés après un redémarrage, sur un disque ATA réservé à LilOS (commande `disque`). Une coupure de courant pendant l'écriture laisse la version précédente intacte.
+
 ## 0.4.1 (30 décembre 2026)
 
 ### Ajouts
