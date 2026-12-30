@@ -17,8 +17,18 @@ nasm -f bin -DCD -DKERNEL_SECTORS=$(( (size + 2047) / 2048 )) "$asm" -o "$tmp/is
 cat "$kernel" >> "$tmp/iso/lilos.bin"
 truncate -s %2048 "$tmp/iso/lilos.bin"
 cp "$(dirname "$0")/../LICENSE" "$tmp/iso/LICENSE"
+# Dates fixes (celle du dernier commit) : la meme source donne le meme ISO
+export TZ=UTC
+date="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}"
+find "$tmp/iso" -exec touch -d "@$date" {} +
 genisoimage -quiet -V LILOS -o "$tmp/lilos.iso" \
-  -b lilos.bin -no-emul-boot -boot-load-size 4 -boot-info-table "$tmp/iso"
+  -b lilos.bin -no-emul-boot -boot-load-size 4 -boot-info-table \
+  -hide boot.catalog "$tmp/iso"
+
+jour="$(date -d "@$date" +%Y%m%d%H%M%S00)"
+for position in 813 830 864; do
+  printf '%s\000' "$jour" | dd of="$tmp/lilos.iso" bs=1 seek=$(( 16 * 2048 + position )) conv=notrunc status=none
+done
 
 # Clé USB : le BIOS lit le secteur 0, laissé libre par ISO 9660. On y met le
 # secteur de démarrage du disque, qui va chercher le noyau à sa place dans l'ISO.

@@ -8,7 +8,7 @@ SEED ?= $(shell date +%s)
 ROUNDS ?= 60
 
 CFLAGS := -m32 -std=gnu11 -O2 -Wall -Wextra -Ikernel \
-          -ffreestanding -fno-pic -fno-pie -fno-stack-protector \
+          -ffreestanding -fno-pic -fno-pie -fstack-protector-strong -mstack-protector-guard=global \
           -fno-asynchronous-unwind-tables -fstack-clash-protection -mno-sse -mno-mmx -nostdlib
 LDFLAGS := -m elf_i386 -T linker.ld -nostdlib -z noexecstack --build-id=none
 
@@ -25,7 +25,7 @@ OBJS  := $(BUILD)/entry.o $(patsubst kernel/%.c,$(BUILD)/%.o,$(C_SRC)) $(USER_OB
 QEMU      := qemu-system-i386
 QEMU_DISK := -drive format=raw,file=$(BUILD)/lilos.img -nic user,model=rtl8139
 
-.PHONY: all iso test-iso run run-serial test-heap test-lib test-fs test-store test-disk test-sha test-ed25519 test-net test-attack test-netattack fuzz-shell test clean
+.PHONY: all iso test-iso test-repro run run-serial test-heap test-lib test-fs test-store test-disk test-sha test-ed25519 test-net test-attack test-netattack fuzz-shell test clean
 
 all: $(BUILD)/lilos.img
 
@@ -76,6 +76,15 @@ $(BUILD)/lilos.iso: bootloader/iso.sh bootloader/bootloader.asm $(BUILD)/kernel.
 	sh bootloader/iso.sh $(BUILD)/kernel.bin $@
 
 iso: $(BUILD)/lilos.iso
+
+# deux compilations doivent donner exactement les memes fichiers
+test-repro:
+	rm -rf $(BUILD)/repro && mkdir -p $(BUILD)/repro
+	$(MAKE) -B all iso >/dev/null && cp $(BUILD)/lilos.img $(BUILD)/lilos.iso $(BUILD)/repro/
+	sleep 2
+	$(MAKE) -B all iso >/dev/null
+	cmp $(BUILD)/lilos.img $(BUILD)/repro/lilos.img
+	cmp $(BUILD)/lilos.iso $(BUILD)/repro/lilos.iso
 
 test-iso: iso
 	python3 tests/iso_test.py $(BUILD)/lilos.iso

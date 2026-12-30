@@ -46,14 +46,31 @@ static int ct_equal(const uint8_t *a, const uint8_t *b, int n) {
     return d == 0;
 }
 
-/* Source d'entropie limitee : compteur de cycles, ticks et etat precedent.
- * Suffisant pour des sels distincts, pas pour de la cryptographie forte. */
-static void random_bytes(uint8_t *out, int n) {
+/* RDRAND si le processeur l'a, melange au compteur de cycles, aux ticks et au
+ * PIT. Sans RDRAND l'entropie reste limitee : assez pour des sels distincts et
+ * des adresses difficiles a deviner, pas pour de la cryptographie forte. */
+static uint32_t hw_random(void) {
+    static int have = -1;
+    uint32_t r[4], v = 0;
+    if (have < 0) {
+        cpuid_leaf(1, r);
+        have = (r[2] >> 30) & 1;
+    }
+    for (int i = 0; have && i < 10; i++) {
+        uint8_t ok;
+        __asm__ volatile ("rdrand %0; setc %1" : "=r"(v), "=qm"(ok) : : "cc");
+        if (ok) return v;
+    }
+    return 0;
+}
+
+void random_bytes(uint8_t *out, int n) {
     static uint32_t counter;
     for (int i = 0; i < n; i += 32) {
         uint32_t lo, hi;
         __asm__ volatile ("rdtsc" : "=a"(lo), "=d"(hi));
-        uint32_t seed[5] = { lo, hi, timer_ticks(), ++counter, (uint32_t)inb(0x40) };
+        uint32_t seed[9] = { lo, hi, timer_ticks(), ++counter, (uint32_t)inb(0x40),
+                             hw_random(), hw_random(), hw_random(), hw_random() };
         uint8_t h[32];
         sha256(seed, sizeof(seed), h);
         for (int j = 0; j < 32 && i + j < n; j++) out[i + j] = h[j];

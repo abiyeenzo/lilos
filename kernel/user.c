@@ -153,6 +153,13 @@ int user_run(const char *prog, int argc, char **argv, uint32_t uid) {
     uint32_t text_pages = h->text_end / 4096;
     uint32_t stack_top_frame = 0;
 
+    /* pile a une adresse differente a chaque lancement, separee de l'image par
+     * au moins une page absente */
+    uint32_t rnd[2];
+    random_bytes((uint8_t *)rnd, sizeof(rnd));
+    uint32_t room = (USER_END - USER_BASE) / 4096 - STACK_PAGES - npages;
+    uint32_t stack_page = npages + 1 + rnd[0] % room;
+
     for (uint32_t i = 0; i < npages; i++) {
         uint32_t f = take(cur.frames, &cur.nframes);
         if (!f) { release_all(); return -1; }
@@ -167,14 +174,14 @@ int user_run(const char *prog, int argc, char **argv, uint32_t uid) {
     for (uint32_t i = 0; i < STACK_PAGES; i++) {
         uint32_t f = take(cur.frames, &cur.nframes);
         if (!f) { release_all(); return -1; }
-        ptab[(USER_END - USER_BASE) / 4096 - STACK_PAGES + i] =
+        ptab[stack_page + i] =
             (uint64_t)f | P_PRESENT | P_USER | P_RW | nx;
         stack_top_frame = f;
     }
 
     /* arguments : [argc][argv...][NULL] puis les chaines, au sommet de la pile */
-    uint32_t base_virt = USER_END - 4096;
-    uint32_t sp = USER_END;
+    uint32_t base_virt = USER_BASE + (stack_page + STACK_PAGES - 1) * 4096;
+    uint32_t sp = base_virt + 4096 - (rnd[1] & 0x7F0);
     uint32_t ptrs[ARG_MAX];
     for (int i = argc - 1; i >= 0; i--) {
         uint32_t l = (uint32_t)strlen(argv[i]) + 1;

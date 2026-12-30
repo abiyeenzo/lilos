@@ -20,9 +20,21 @@ static int heap_selftest(void) {
     return s.used == 0 && s.blocks == 1;
 }
 
+/* Canari de pile (-fstack-protector-strong). L'octet nul arrete les
+ * debordements de chaines. */
+uint32_t __stack_chk_guard = 0x5AFE0000;
+
+void __attribute__((noreturn)) __stack_chk_fail(void) {
+    panic("débordement de tampon sur la pile");
+    for (;;) ;
+}
+
 void kmain(void) {
+    uint32_t guard;
     serial_init();
     vga_init();
+    random_bytes((uint8_t *)&guard, sizeof(guard));
+    __stack_chk_guard = guard & 0xFFFFFF00;
 
     vga_set_color(11, 0);
     kprintf("LilOS %s\n", LILOS_VERSION);

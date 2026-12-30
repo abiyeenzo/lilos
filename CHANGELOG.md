@@ -7,6 +7,14 @@ Les versions suivent [SemVer](https://semver.org/lang/fr/). Chaque image publié
 ### Ajouts
 
 - Comptes et fichiers conservés après un redémarrage, sur un disque ATA réservé à LilOS (commande `disque`). Une coupure de courant pendant l'écriture laisse la version précédente intacte.
+- README en anglais et en français.
+- Construction reproductible de l'image et de l'ISO.
+
+### Sécurité
+
+- Canaris de pile dans le noyau.
+- La pile des programmes change d'adresse à chaque lancement.
+- Les sels des mots de passe utilisent RDRAND quand le processeur en dispose.
 
 ## 0.4.1 (30 décembre 2026)
 

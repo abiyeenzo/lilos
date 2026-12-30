@@ -235,6 +235,7 @@ const uint8_t *release_pubkey_bytes(void);
 
 /* --- sha256.c, users.c --- */
 void     sha256(const void *data, uint32_t len, uint8_t out[32]);
+void     random_bytes(uint8_t *out, int n);
 int      users_valid_password(const char *pw);
 int      users_count(void);
 int      users_add(const char *name, const char *pw, int is_root);
