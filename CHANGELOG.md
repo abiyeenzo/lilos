@@ -11,6 +11,8 @@ Les versions suivent [SemVer](https://semver.org/lang/fr/). Chaque image publié
 - Éditeur de texte plein écran (`editer`).
 - Plusieurs programmes à la fois : `lancer <nom> &` en arrière-plan, `processus` pour les lister, `tuer` pour en arrêter un.
 - Mise à jour du noyau depuis LilOS (`miseajour <adresse>`) : manifeste signé, deux emplacements, retour automatique à la version précédente si la nouvelle ne démarre pas. L'image disque change de disposition : une image 0.4.1 ou antérieure doit être remplacée une dernière fois à la main.
+- HTTPS : client TLS 1.3 écrit pour LilOS, avec vérification des certificats. `http` accepte les adresses `https://` et suit les redirections.
+- `miseajour officielle` : télécharge la dernière version directement depuis GitHub.
 - Client HTTP et commande `http <adresse> [fichier]`.
 - Client TCP et commande `tcp <nom> <port> [texte]`.
 - README en anglais et en français.
@@ -20,7 +22,7 @@ Les versions suivent [SemVer](https://semver.org/lang/fr/). Chaque image publié
 
 - Canaris de pile dans le noyau.
 - La pile des programmes change d'adresse à chaque lancement.
-- Les sels des mots de passe utilisent RDRAND quand le processeur en dispose.
+- Générateur aléatoire : réserve alimentée par l'instant de chaque touche et de chaque trame reçue, et par RDRAND quand le processeur en dispose. Sans RDRAND, HTTPS attend un nombre minimal de frappes au clavier avant de créer une clé.
 
 ## 0.4.1 (30 décembre 2026)
 

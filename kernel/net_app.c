@@ -1,4 +1,5 @@
 #include "lilos.h"
+#include "tls.h"
 
 /* Operations bloquantes au-dessus de la pile reseau : ping, DNS, DHCP, TCP, HTTP. */
 
@@ -221,36 +222,77 @@ void net_tcp_close(void) {
 #define HTTP_IDLE   10000               /* ms sans rien recevoir */
 #define HTTP_TOTAL  (300u * TIMER_HZ)   /* un serveur trop lent ne bloque pas le shell */
 
-/* Telecharge url dans buf (max octets). 0, HTTP_E... ou TCP_... */
+#define HOPS_MAX    5                   /* redirections suivies */
+
+static uint32_t http_start;
+
+static int raw_send(void *ctx, const void *d, uint32_t n) { (void)ctx; return net_tcp_send(d, n); }
+
+static int raw_recv(void *ctx, uint8_t *out, uint32_t max) {
+    (void)ctx;
+    if (timer_ticks() - http_start > HTTP_TOTAL) return TCP_TIMEOUT;
+    return net_tcp_recv(out, max, HTTP_IDLE);
+}
+
+static uint64_t today(void) {
+    struct rtc_time t;
+    rtc_read(&t);
+    uint64_t v = t.year;
+    v = v * 100 + t.month;
+    v = v * 100 + t.day;
+    v = v * 100 + t.hour;
+    v = v * 100 + t.min;
+    return v * 100 + t.sec;
+}
+
+static int exchange(struct http *h, const struct http_url *u, struct tls *t) {
+    static uint8_t chunk[1460];
+    static char req[2400];
+    int n = http_request(u, req, sizeof(req)), r;
+    if (n < 0) return n;
+    r = t ? tls_write(t, req, (uint32_t)n) : net_tcp_send(req, (uint32_t)n);
+    while (!r && !http_complete(h)) {
+        n = t ? tls_read(t, chunk, sizeof(chunk)) : raw_recv(NULL, chunk, sizeof(chunk));
+        if (n < 0) return n;
+        r = n ? http_feed(h, chunk, (uint32_t)n) : http_finish(h);
+        if (!n) break;
+    }
+    return r;
+}
+
+static int request(struct http *h, const struct http_url *u) {
+    static const struct tls_io io = { raw_send, raw_recv, NULL };
+    struct tls *t = NULL;
+    uint32_t ip;
+    int r = net_resolve(u->host, &ip);
+    if (r) return r == -2 ? TCP_NOCARD : HTTP_EDNS;
+    if (u->tls && !(t = kmalloc(sizeof(*t)))) return TLS_ENOMEM;
+    r = net_tcp_connect(ip, u->port);
+    if (!r) {
+        if (t) r = tls_open(t, &io, u->host, today());
+        if (!r) r = exchange(h, u, t);
+        if (t) tls_close(t);
+        net_tcp_close();
+    }
+    if (t) kfree(t);
+    return r;
+}
+
+/* Telecharge url dans buf (max octets). 0, HTTP_E..., TLS_E... ou TCP_... */
 int http_get(const char *url, uint8_t *buf, uint32_t max, uint32_t *len, int *status) {
     static struct http h;
-    static uint8_t chunk[1460];
-    struct http_url u;
-    char req[320];
-    uint32_t ip, t0 = timer_ticks();
-
+    static struct http_url u;
     *len = 0;
     *status = 0;
+    http_start = timer_ticks();
     int r = http_parse_url(url, &u);
-    if (r) return r;
-    int n = http_request(&u, req, sizeof(req));
-    if (n < 0) return n;
-    r = net_resolve(u.host, &ip);
-    if (r) return r == -2 ? TCP_NOCARD : HTTP_EDNS;
-    r = net_tcp_connect(ip, u.port);
-    if (r) return r;
-    r = net_tcp_send(req, (uint32_t)n);
-
-    http_begin(&h, buf, max);
-    while (!r && !http_complete(&h)) {
-        n = net_tcp_recv(chunk, sizeof(chunk), HTTP_IDLE);
-        if (n > 0) r = http_feed(&h, chunk, (uint32_t)n);
-        else if (n == 0) { r = http_finish(&h); break; }
-        else r = n;
-        if (!r && timer_ticks() - t0 > HTTP_TOTAL) r = TCP_TIMEOUT;
+    for (int hop = 0; !r; hop++) {
+        http_begin(&h, buf, max);
+        r = request(&h, &u);
+        *status = h.status;
+        if (r != HTTP_EREDIR || hop == HOPS_MAX) break;
+        r = http_redirect(h.location, &u);
     }
-    net_tcp_close();
-    *status = h.status;
     if (!r) *len = h.got;
     return r;
 }

@@ -10,15 +10,12 @@ Cette feuille de route est ouverte : chaque ligne devient un ticket, et chacun p
 - Comptes multi-utilisateurs, mots de passe salés, droits sur les fichiers
 - Réseau : RTL8139, ARP, IPv4, ICMP, UDP, TCP et HTTP (clients), DNS, DHCP
 - Vérification de signatures Ed25519 dans le noyau (commande `verifier`)
+- Client TLS 1.3 avec vérification des certificats, HTTPS
 - Mise à jour du noyau (`miseajour`) : deux emplacements, retour arrière, refus des anciennes versions
 - Shell en français, clavier AZERTY, accents
 - Tests : fuzzers, attaques depuis le mode utilisateur, attaques réseau
 - Pilote disque ATA (PIO), comptes et fichiers conservés sur un disque dédié
 - Releases signées (Ed25519) et site avec démo dans le navigateur
-
-## Objectif : TLS
-
-GitHub ne sert les releases qu'en HTTPS. Sans TLS, `miseajour` a besoin d'un serveur HTTP intermédiaire qui recopie les fichiers de la release. La signature protège déjà le contenu, le TLS supprimerait cette étape.
 
 ## Ensuite
 

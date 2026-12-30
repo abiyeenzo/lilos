@@ -37,7 +37,7 @@ static void derive(const uint8_t salt[16], const char *pw, uint8_t out[32]) {
         memcpy(buf + 48, pw, pl);
         sha256(buf, 48 + pl, out);
     }
-    memset(buf, 0, sizeof(buf));
+    wipe(buf, sizeof(buf));
 }
 
 static int ct_equal(const uint8_t *a, const uint8_t *b, int n) {
@@ -46,9 +46,19 @@ static int ct_equal(const uint8_t *a, const uint8_t *b, int n) {
     return d == 0;
 }
 
-/* RDRAND si le processeur l'a, melange au compteur de cycles, aux ticks et au
- * PIT. Sans RDRAND l'entropie reste limitee : assez pour des sels distincts et
- * des adresses difficiles a deviner, pas pour de la cryptographie forte. */
+/* Reserve d'alea : l'instant exact de chaque touche et de chaque trame recue y
+ * est melange, et chaque tirage la fait avancer. RDRAND s'y ajoute s'il existe. */
+static uint8_t pool[32];
+static volatile uint32_t stirred[16], stir_count, keys;
+#define KEYS_MIN 48                     /* appuis et relachements */
+
+/* Appele depuis les interruptions : pas de hachage ici. */
+void random_stir(uint32_t v) {
+    uint32_t lo, hi, i = stir_count++ % 16;
+    __asm__ volatile ("rdtsc" : "=a"(lo), "=d"(hi));
+    stirred[i] = (stirred[i] << 7 | stirred[i] >> 25) ^ lo ^ (v << 24);
+}
+
 static uint32_t hw_random(void) {
     static int have = -1;
     uint32_t r[4], v = 0;
@@ -64,6 +74,21 @@ static uint32_t hw_random(void) {
     return 0;
 }
 
+/* Les instants du reseau se devinent de l'exterieur : seules les frappes
+ * comptent. Une touche maintenue se repete a intervalle fixe et compte une fois. */
+void random_key(uint8_t sc) {
+    static uint8_t last;
+    if (sc != last && keys < KEYS_MIN) keys++;
+    last = sc;
+    random_stir(sc);
+}
+
+/* Assez d'alea pour une cle : RDRAND qui fonctionne, ou assez de frappes. */
+int random_ready(void) {
+    uint32_t a = hw_random(), b = hw_random();
+    return (a && b && a != b) || keys >= KEYS_MIN;
+}
+
 void random_bytes(uint8_t *out, int n) {
     static uint32_t counter;
     for (int i = 0; i < n; i += 32) {
@@ -71,8 +96,18 @@ void random_bytes(uint8_t *out, int n) {
         __asm__ volatile ("rdtsc" : "=a"(lo), "=d"(hi));
         uint32_t seed[9] = { lo, hi, timer_ticks(), ++counter, (uint32_t)inb(0x40),
                              hw_random(), hw_random(), hw_random(), hw_random() };
-        uint8_t h[32];
-        sha256(seed, sizeof(seed), h);
+        uint8_t h[32], in[33];
+        struct sha256 s;
+        sha256_init(&s);
+        sha256_update(&s, pool, 32);
+        sha256_update(&s, (const void *)stirred, sizeof(stirred));
+        sha256_update(&s, seed, sizeof(seed));
+        sha256_final(&s, in + 1);
+        in[0] = 1;                                  /* la reserve et la sortie ne se deduisent pas l'une de l'autre */
+        sha256(in, 33, pool);
+        in[0] = 2;
+        sha256(in, 33, h);
+        wipe(in, sizeof(in));
         for (int j = 0; j < 32 && i + j < n; j++) out[i + j] = h[j];
     }
 }
@@ -203,7 +238,7 @@ int users_import(const uint8_t *in, uint32_t len, int apply) {
     memcpy(&n, in + 4, 4);
     if (n > MAX_USERS || len != 8 + n * REC_USER || next < 1000) return 0;
 
-    memset(t, 0, sizeof(t));
+    wipe(t, sizeof(t));
     for (uint32_t i = 0; i < n; i++) {
         const uint8_t *p = in + 8 + i * REC_USER;
         memcpy(&t[i].uid, p, 4);
@@ -223,7 +258,7 @@ int users_import(const uint8_t *in, uint32_t len, int apply) {
         memcpy(users, t, sizeof(users));
         next_uid = next;
     }
-    memset(t, 0, sizeof(t));
+    wipe(t, sizeof(t));
     return 1;
 }
 
@@ -267,16 +302,16 @@ int ask_new_password(char *pw, int max) {
     kputs("Nouveau mot de passe (6 caractères minimum) : ");
     read_secret(pw, max);
     if (!users_valid_password(pw)) {
-        memset(pw, 0, (size_t)max);
+        wipe(pw, (size_t)max);
         kputs("Mot de passe trop court ou trop long.\n");
         return -1;
     }
     kputs("Confirmez le mot de passe : ");
     read_secret(again, sizeof(again));
     int same = !strcmp(pw, again);
-    memset(again, 0, sizeof(again));
+    wipe(again, sizeof(again));
     if (!same) {
-        memset(pw, 0, (size_t)max);
+        wipe(pw, (size_t)max);
         kputs("Les mots de passe ne correspondent pas.\n");
         return -1;
     }
@@ -307,7 +342,7 @@ static void first_boot(void) {
         if (users_add(name, pw, 0) >= 0) break;
         kputs("Impossible de créer ce compte.\n");
     }
-    memset(pw, 0, sizeof(pw));
+    wipe(pw, sizeof(pw));
     kputc('\n');
 }
 
@@ -325,7 +360,7 @@ uint32_t users_login(void) {
         read_secret(pw, sizeof(pw));
         uint32_t uid;
         int ok = users_check(name, pw, &uid);
-        memset(pw, 0, sizeof(pw));
+        wipe(pw, sizeof(pw));
         if (ok) {
             kputc('\n');
             return uid;

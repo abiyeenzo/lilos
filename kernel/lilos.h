@@ -48,6 +48,12 @@ int    strcmp(const char *a, const char *b);
 int    strncmp(const char *a, const char *b, size_t n);
 char  *strncpy(char *dst, const char *src, size_t n);
 void  *memset(void *dst, int c, size_t n);
+
+/* Efface un secret : contrairement a memset, le compilateur ne peut pas le supprimer */
+static inline void wipe(void *p, size_t n) {
+    volatile uint8_t *b = p;
+    while (n--) *b++ = 0;
+}
 void  *memcpy(void *dst, const void *src, size_t n);
 void  *memmove(void *dst, const void *src, size_t n);
 int    memcmp(const void *a, const void *b, size_t n);
@@ -275,7 +281,7 @@ int      net_tcp_send(const void *data, uint32_t len);
 int      net_tcp_recv(uint8_t *out, uint32_t max, uint32_t timeout_ms);
 void     net_tcp_close(void);
 
-/* --- http.c : client HTTP/1.0 --- */
+/* --- http.c : client HTTP/1.0, HTTPS par tls.c --- */
 #define HTTP_EURL    (-20)
 #define HTTP_EBAD    (-21)              /* reponse malformee ou ambigue */
 #define HTTP_ETOOBIG (-22)
@@ -283,14 +289,15 @@ void     net_tcp_close(void);
 #define HTTP_ESTATUS (-24)              /* autre etat que 200 */
 #define HTTP_ECUT    (-25)              /* corps incomplet */
 #define HTTP_EDNS    (-26)
-struct http_url { char host[64]; uint16_t port; char path[128]; };
+struct http_url { char host[64]; uint16_t port; int tls; char path[2048]; };
 struct http {
-    int      status, in_body, has_len;
+    int      status, redirect, in_body, has_len;
     uint32_t length, header, n, got, max;
     uint8_t *body;
-    char     line[512];
+    char     line[8192], location[2048];
 };
 int      http_parse_url(const char *s, struct http_url *u);
+int      http_redirect(const char *to, struct http_url *u);
 int      http_request(const struct http_url *u, char *out, uint32_t max);
 void     http_begin(struct http *h, uint8_t *body, uint32_t max);
 int      http_feed(struct http *h, const uint8_t *d, uint32_t n);
@@ -298,12 +305,25 @@ int      http_complete(const struct http *h);
 int      http_finish(const struct http *h);
 int      http_get(const char *url, uint8_t *buf, uint32_t max, uint32_t *len, int *status);
 
+/* --- tls.c, x509.c : interfaces internes dans tls.h --- */
+#define TLS_EPROTO (-40)                /* message invalide ou hors de l'ordre */
+#define TLS_EALERT (-41)                /* refus du serveur */
+#define TLS_ECERT  (-42)                /* certificat invalide ou autorite inconnue */
+#define TLS_ENAME  (-43)                /* certificat d'un autre serveur */
+#define TLS_EDATE  (-44)
+#define TLS_EMAC   (-45)                /* donnees modifiees en route */
+#define TLS_ECUT   (-46)
+#define TLS_ENOMEM (-47)
+#define TLS_ERANDOM (-48)               /* pas assez d'alea pour une cle */
+
 /* --- sha512.c, ed25519.c --- */
 struct sha512 { uint64_t h[8]; uint8_t buf[128]; uint32_t n; uint64_t total; };
 void sha512_init(struct sha512 *s);
 void sha512_update(struct sha512 *s, const void *data, uint32_t len);
 void sha512_final(struct sha512 *s, uint8_t out[64]);
 void sha512(const void *data, uint32_t len, uint8_t out[64]);
+void sha384(const void *data, uint32_t len, uint8_t out[48]);
+void x25519(uint8_t out[32], const uint8_t scalar[32], const uint8_t point[32]);
 int  ed25519_verify(const uint8_t sig[64], const void *msg, uint32_t len, const uint8_t pk[32]);
 int  release_verify(const void *img, uint32_t len, const uint8_t sig[64]);
 
@@ -329,8 +349,15 @@ const char *update_strerror(int r);
 const uint8_t *release_pubkey_bytes(void);
 
 /* --- sha256.c, users.c --- */
+struct sha256 { uint32_t h[8], n; uint64_t total; uint8_t buf[64]; };
+void     sha256_init(struct sha256 *s);
+void     sha256_update(struct sha256 *s, const void *data, uint32_t len);
+void     sha256_final(struct sha256 *s, uint8_t out[32]);
 void     sha256(const void *data, uint32_t len, uint8_t out[32]);
 void     random_bytes(uint8_t *out, int n);
+void     random_stir(uint32_t v);
+void     random_key(uint8_t sc);
+int      random_ready(void);
 int      users_valid_password(const char *pw);
 int      users_count(void);
 int      users_add(const char *name, const char *pw, int is_root);

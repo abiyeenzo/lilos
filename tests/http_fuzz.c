@@ -50,14 +50,30 @@ int main(void) {
     adresse("exemple.test", 0, "exemple.test", 80, "/");
     adresse("http://Exemple.test/a/b?c=d", 0, "exemple.test", 80, "/a/b?c=d");
     adresse("10.0.2.2:8000/x", 0, "10.0.2.2", 8000, "/x");
-    const char *faux[] = { "", "http://", "https://a.b/", "a:0/", "a:65536/", "a:/", "a:80x/", "a:99999999999/", "u@a/", "a b/",
+    const char *faux[] = { "", "http://", "https://", "https:///x", "ftp://a.b/", "a:0/", "a:65536/", "a:/", "a:80x/", "a:99999999999/", "u@a/", "a b/",
                            "a/x y", "a/\r\nHost:", "a/é", "a_b/", "a/#x", "a?x" };
     for (unsigned i = 0; i < sizeof(faux) / sizeof(*faux); i++) adresse(faux[i], HTTP_EURL, "", 0, "");
-    memset(g, 'a', 300); g[300] = 0; adresse(g, HTTP_EURL, "", 0, "");
+    memset(g, 'a', 2200); g[2200] = 0; adresse(g, HTTP_EURL, "", 0, "");
     g[1] = '/'; adresse(g, HTTP_EURL, "", 0, "");
 
     struct http_url u;
-    char q[512];
+    char q[2400];
+    struct { const char *de, *vers; int e; const char *hote; int port, tls; const char *chemin; } sauts[] = {
+        { "http://a.b/x", "/y?z", 0, "a.b", 80, 0, "/y?z" },
+        { "http://a.b/x", "https://c.d/y", 0, "c.d", 443, 1, "/y" },
+        { "https://a.b:8443/x", "/y", 0, "a.b", 8443, 1, "/y" },
+        { "https://a.b/x", "https://c.d:1/", 0, "c.d", 1, 1, "/" },
+        { "https://a.b/x", "http://a.b/x", HTTP_EREDIR }, { "https://a.b/x", "HTTP://a.b/x", HTTP_EREDIR },
+        { "http://a.b/x", "//c.d/", HTTP_EREDIR }, { "http://a.b/x", "y", HTTP_EREDIR }, { "http://a.b/x", "", HTTP_EREDIR },
+        { "http://a.b/x", "file:///etc", HTTP_EREDIR }, { "http://a.b/x", "/a b", HTTP_EURL }, { "http://a.b/x", "http://u@c/", HTTP_EURL },
+    };
+    for (unsigned i = 0; i < sizeof(sauts) / sizeof(*sauts); i++) {
+        http_parse_url(sauts[i].de, &u);
+        int e = http_redirect(sauts[i].vers, &u);
+        if (e != sauts[i].e) FAIL("saut vers %s : %d", sauts[i].vers, e);
+        if (!e && (strcmp(u.host, sauts[i].hote) || u.port != sauts[i].port || u.tls != sauts[i].tls || strcmp(u.path, sauts[i].chemin)))
+            FAIL("saut vers %s mal lu", sauts[i].vers);
+    }
     http_parse_url("a.b:8080/x", &u);
     int n = http_request(&u, q, sizeof(q));
     const char *veut = "GET /x HTTP/1.0\r\nHost: a.b:8080\r\nUser-Agent: LilOS\r\nConnection: close\r\n\r\n";
@@ -81,6 +97,10 @@ int main(void) {
     attend("longueur suivie de texte", OK "Content-Length: 2, 2\r\n\r\nok", 9, HTTP_EBAD, "");
     attend("morceaux", OK "Transfer-Encoding: chunked\r\n\r\n2\r\nok\r\n0\r\n\r\n", 99, HTTP_EBAD, "");
     attend("redirection", "HTTP/1.0 302 Found\r\nLocation: http://autre/\r\n\r\n", 9, HTTP_EREDIR, "");
+    if (strcmp(h.location, "http://autre/")) FAIL("lieu perdu");
+    attend("redirection sans lieu", "HTTP/1.0 302 Found\r\nA: b\r\n\r\n", 9, HTTP_EBAD, "");
+    attend("redirection a deux lieux", "HTTP/1.0 302 Found\r\nLocation: /a\r\nLocation: /b\r\n\r\n", 9, HTTP_EBAD, "");
+    attend("etat 304", "HTTP/1.0 304 x\r\nLocation: /a\r\n\r\n", 9, HTTP_ESTATUS, "");
     attend("absent", "HTTP/1.0 404 Not Found\r\n\r\n", 9, HTTP_ESTATUS, "");
     if (h.status != 404) FAIL("etat 404 perdu");
     attend("etat 000", "HTTP/1.0 000 x\r\n\r\n", 9, HTTP_EBAD, "");
@@ -93,9 +113,9 @@ int main(void) {
     attend("en-tetes coupes", OK "A: b\r\n", 9, HTTP_EBAD, "");
     if (lis(OK "A: b\0c\r\n\r\n", sizeof(OK "A: b\0c\r\n\r\n") - 1, 9) != HTTP_EBAD) FAIL("octet nul");
     strcpy(g, OK);
-    while (strlen(g) < 9000) strcat(g, "A: b\r\n");
+    while (strlen(g) < 17000) strcat(g, "A: b\r\n");
     attend("en-tetes sans fin", g, 9, HTTP_EBAD, "");
-    memset(g + 17, 'x', 1000); g[1017] = 0;
+    memset(g + 17, 'x', 8300); g[8317] = 0;
     attend("ligne demesuree", g, 9, HTTP_EBAD, "");
 
     static const char *base[] = { OK "Content-Length: 20\r\nServer: x\r\n\r\n01234567890123456789", OK "\r\n0123456789",

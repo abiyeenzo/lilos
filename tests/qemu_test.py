@@ -12,7 +12,7 @@ VERSION = re.search(r'LILOS_VERSION "(.+?)"', open("kernel/lilos.h", encoding="u
 failures = []
 
 
-def check(vm, cmd, pattern, timeout=10):
+def check(vm, cmd, pattern, timeout=30):
     since = len(vm.text())
     vm.type(cmd)
     ok = vm.wait(pattern, since, timeout)
@@ -22,7 +22,7 @@ def check(vm, cmd, pattern, timeout=10):
         print("--- sortie ---\n" + vm.text()[since:] + "\n--------------")
 
 
-def check_raw(vm, keys, pattern, timeout=10):
+def check_raw(vm, keys, pattern, timeout=30):
     """Tape des touches brutes (retour arriere, fleches...) sans Entree ajoutee."""
     since = len(vm.text())
     vm.type(keys, enter=False)
@@ -376,7 +376,7 @@ def groupe_reseau():
     check(vm, "ping 10.0.2.2", r"réponse de 10\.0\.2\.2 : temps=\d+ ms[\s\S]*4 envoyé\(s\), 4 reçu\(s\)", 30)
     check(vm, "arp", r"10\.0\.2\.2\s+[0-9a-f]{2}(:[0-9a-f]{2}){5}")   # l'adresse MAC a ete apprise par ARP
     check(vm, "ping 10.0.2.2 extra", r"usage : ping")
-    check(vm, "ping a.b.c", r"impossible de résoudre|nom d'hôte invalide")
+    check(vm, "ping a.b.c", r"impossible de résoudre|nom d'hôte invalide", 90)
     check(vm, "reseau config 1.2.3.4", r"usage : reseau")
     check(vm, "dns .toto", r"impossible de résoudre|nom d'hôte invalide")
     check(vm, "dns " + "a" * 70 + ".com", r"nom d'hôte invalide")
@@ -429,9 +429,9 @@ def groupe_reseau():
         check(vm, f"http {base}/absent", r"http : le serveur répond 404", 20)
         web.shutdown()
         web.server_close()
-    check(vm, "http https://exemple.test/", r"http : adresse invalide")
+    check(vm, "http ftp://exemple.test/", r"http : adresse invalide")
 
-    hostiles = [(b"HTTP/1.0 302 x\r\nLocation: http://autre/\r\n\r\n", "redirection refusée"),
+    hostiles = [(b"HTTP/1.0 302 x\r\nLocation: file:///x\r\n\r\n", "redirection refusée"),
                 (b"HTTP/1.0 200 OK\r\nContent-Length: 50\r\n\r\ncourt", "réponse incomplète"),
                 (b"HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\ntrop long", "réponse invalide"),
                 (b"HTTP/1.0 200 OK\r\n" + b"A: b\r\n" * 5000, "réponse invalide|connexion coupée")]

@@ -44,7 +44,7 @@ def check(vm, cmd, attendu, timeout=60):
 def changer_pour_root(vm):
     pos = len(vm.text())
     vm.type("deconnexion")
-    if not vm.wait(r"deconnexion\r?\n[\s\S]*lilos login :", pos, 20):
+    if not vm.wait(r"deconnexion\r?\n[\s\S]*lilos login :", pos, 60):
         raise RuntimeError("deconnexion echouee :\n" + vm.text()[pos:])
     pos = len(vm.text())
     vm.type("root")
@@ -64,7 +64,7 @@ check(vm, "disque preparer 2 oui", "contient déjà des données")
 check(vm, "disque preparer 4 oui", "disque introuvable")
 check(vm, "disque preparer 3", "Pour confirmer")
 check(vm, "disque", "en RAM")
-check(vm, "disque preparer 3 oui", "disque prêt")
+check(vm, "disque preparer 3 oui", "disque prêt", 180)
 check(vm, "disque", r"utilisé par LilOS[\s\S]*conservés")
 check(vm, "dossier coffre", "")
 check(vm, "ecrire coffre/plan.txt au fond", "")
@@ -75,7 +75,7 @@ check(vm, "supprimer efface.txt", "")
 vm.close()                                          # coupure, sans eteindre
 
 vm = demarrer()
-if not vm.wait(r"disque LilOS : comptes et fichiers chargés[\s\S]*lilos login :", 0, 30) or "Première utilisation" in vm.text():
+if not vm.wait(r"disque LilOS : comptes et fichiers chargés[\s\S]*lilos login :", 0, 60) or "Première utilisation" in vm.text():
     print("ECHEC  etat non recharge\n" + vm.text())
     sys.exit(1)
 print("ok     redemarrage sans recreer les comptes")

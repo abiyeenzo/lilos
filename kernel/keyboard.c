@@ -55,6 +55,7 @@ static void push(int k) {
 static void on_key(struct regs *r) {
     (void)r;
     uint8_t sc = inb(0x60);
+    random_key(sc);
 
     if (sc == 0xE0) {
         extended = 1;

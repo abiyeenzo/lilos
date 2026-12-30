@@ -1,6 +1,6 @@
 """Mise a jour de bout en bout dans QEMU, avec une cle jetable et des serveurs pieges.
 Usage : update_test.py   (depuis la racine du depot)"""
-import functools, hashlib, http.server, os, re, shutil, subprocess, sys, tempfile, threading
+import functools, hashlib, http.server, os, re, shutil, ssl, subprocess, sys, tempfile, threading
 import vm as vmmod
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -34,6 +34,7 @@ def compiler(version):
         shutil.copy(f"{RACINE}/{n}", d)
     with open(f"{d}/kernel/release_key.h", "wb") as f:
         f.write(sh("sh", "tests/gen_release_key.sh", f"{T}/bonne.pub", cwd=d))
+    sh(sys.executable, "tests/gen_tls.py", f"{T}/racines", "kernel", cwd=d)
     p = f"{d}/kernel/lilos.h"
     s, n = re.subn(r'(#define LILOS_VERSION )"[^"]*"', rf'\1"{version}"', open(p, encoding="utf-8").read())
     assert n == 1
@@ -52,6 +53,22 @@ def publier(nom, version, noyau, avec="bonne", servi=None, manifeste=None, apres
     open(f"{d}/lilos.kernel", "wb").write(noyau if servi is None else servi)
 
 
+def certificat(nom, ext, par=None):
+    sh("openssl", "genpkey", "-algorithm", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-out", f"{T}/{nom}.key")
+    sh("openssl", "req", "-new", "-key", f"{T}/{nom}.key", "-subj", f"/CN={nom}", "-out", f"{T}/{nom}.csr")
+    open(f"{T}/{nom}.ext", "w").write(ext)
+    signe = ["-CA", f"{T}/{par}.crt", "-CAkey", f"{T}/{par}.key"] if par else ["-signkey", f"{T}/{nom}.key"]
+    sh("openssl", "x509", "-req", "-in", f"{T}/{nom}.csr", *signe, "-extfile", f"{T}/{nom}.ext", "-days", "30", "-out", f"{T}/{nom}.crt")
+
+
+CA = "basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign\n"
+os.mkdir(f"{T}/racines")
+certificat("racine", CA)
+certificat("inconnue", CA)
+shutil.copy(f"{T}/racine.crt", f"{T}/racines/racine.pem")
+certificat("serveur", "subjectAltName=IP:10.0.2.2\n", "racine")
+certificat("nom", "subjectAltName=DNS:exemple.test\n", "racine")
+certificat("pirate", "subjectAltName=IP:10.0.2.2\n", "inconnue")
 cle("bonne")
 cle("autre")
 constructions = {v: compiler(v) for v in ("0.4.1", "0.5.0")}
@@ -83,7 +100,20 @@ class Muet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def saut(self, vers):
+        self.send_response(302)
+        self.send_header("Content-Security-Policy", "x" * 4200)
+        self.send_header("Location", vers)
+        self.end_headers()
+
     def do_GET(self):
+        for nom in ("lilos.maj", "lilos.maj.sig", "lilos.kernel"):
+            if self.path == f"/saut/{nom}":               # comme GitHub : ailleurs, avec une longue adresse
+                return self.saut(f"{SUR}bon/{nom}?sig=" + "a" * 900)
+            if self.path == f"/clair/{nom}":
+                return self.saut(f"{URL}bon/{nom}")
+            if self.path == f"/boucle/{nom}":
+                return self.saut(f"/boucle/{nom}")
         if self.path != "/coupe/lilos.kernel":
             return super().do_GET()
         self.send_response(200)                           # connexion coupee au milieu du noyau
@@ -95,6 +125,19 @@ class Muet(http.server.SimpleHTTPRequestHandler):
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Muet, directory=f"{T}/www"))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = f"http://10.0.2.2:{srv.server_port}/"
+
+
+def https(nom):
+    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Muet, directory=f"{T}/www"))
+    c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    c.minimum_version = ssl.TLSVersion.TLSv1_3
+    c.load_cert_chain(f"{T}/{nom}.crt", f"{T}/{nom}.key")
+    s.socket = c.wrap_socket(s.socket, server_side=True, do_handshake_on_connect=False)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    return f"https://10.0.2.2:{s.server_port}/"
+
+
+SUR, NOM, PIRATE = https("serveur"), https("nom"), https("pirate")
 
 
 def demarrer(attendu=None, session=True):
@@ -143,6 +186,10 @@ for nom, attendu in (("cle", "signature invalide"), ("modifie", "signature inval
                      ("coupe", "lilos.kernel : "),
                      ("absent", "le serveur répond 404")):
     check(vm, "miseajour " + URL + nom, attendu)
+for adresse, attendu in ((PIRATE + "bon", "certificat refusé"), (NOM + "bon", "un autre serveur"),
+                         (SUR + "clair", "redirection refusée"), (SUR + "boucle", "redirection refusée"),
+                         (SUR + "cle", "signature invalide"), (SUR + "ancien", "plus ancienne")):
+    check(vm, "miseajour " + adresse, attendu)
 check(vm, "su " + vmmod.USER, r"\$ ")
 check(vm, "miseajour " + URL + "bon", "permission refusée")
 check(vm, "deconnexion", "# ")
@@ -158,7 +205,7 @@ ok("essai consommé", controle() == (0, 2), str(controle()))
 
 vm = demarrer(r"retour à la version précédente")
 check(vm, "version", r"LilOS 0\.4\.1")
-check(vm, "miseajour " + URL + "bon", r"version 0\.5\.0 installée")
+check(vm, "miseajour " + SUR + "saut", r"version 0\.5\.0 installée")
 redemarrer(vm)
 vm = demarrer(r"nouvelle version à l'essai")
 ok("mise à jour confirmée", vm.wait("mise à jour confirmée", 0, 10), vm.text()[-500:])

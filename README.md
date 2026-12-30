@@ -20,7 +20,7 @@ A 32-bit x86 operating system written from scratch: NASM bootloader, C kernel, u
 - **User mode**: ring 3 processes in their own address space, system calls through `int 0x80`, validated pointers, Ctrl+C, preemptive scheduler and background programs (`run <name> &`, `ps`, `kill`). A process that touches the kernel is killed and the system carries on.
 - **Accounts**: `root` and regular users, salted passwords (iterated SHA-256), growing delay after failed logins, `su`, file permissions.
 - **Updates**: `miseajour` downloads a signed kernel into a second slot, tries it once and falls back to the previous one if it does not boot.
-- **Network**: RTL8139 driver, ARP, IPv4, ICMP (ping), UDP, TCP (client, one connection), HTTP, DNS and DHCP clients. No IPv6 yet.
+- **Network**: RTL8139 driver, ARP, IPv4, ICMP (ping), UDP, TCP (client, one connection), TLS 1.3, HTTP(S), DNS and DHCP clients. No IPv6 yet.
 
 ### Build and run
 
@@ -60,7 +60,7 @@ ping 10.0.2.2            # gateway
 dns example.com
 tcp 10.0.2.2 8000 hello  # sends a line, prints the reply
 http http://example.com page.txt   # downloads into a file
-miseajour http://10.0.2.2:8000     # signed kernel update (root)
+miseajour officielle               # signed kernel update from GitHub (root)
 ```
 
 ### Tests
@@ -95,7 +95,7 @@ Système d'exploitation x86 32 bits écrit de zéro, en français : bootloader N
 - **Mode utilisateur** : processus en ring 3 avec leur propre espace d'adressage, appels système par `int 0x80`, pointeurs validés, Ctrl+C, ordonnanceur préemptif et programmes en arrière-plan (`lancer <nom> &`, `processus`, `tuer`). Un processus qui touche au noyau est tué sans arrêter le système.
 - **Multi-utilisateur** : comptes `root` et utilisateurs, mots de passe salés (SHA-256 itéré), connexion avec temporisation après un échec, `su`, droits sur les fichiers, commandes d'administration réservées à root.
 - **Mise à jour** : `miseajour` télécharge un noyau signé dans un second emplacement, l'essaie une fois et revient au précédent s'il ne démarre pas.
-- **Réseau** : pilote RTL8139, ARP, IPv4, ICMP (ping), UDP, TCP (client, une connexion), clients HTTP, DNS et DHCP. Pas d'IPv6.
+- **Réseau** : pilote RTL8139, ARP, IPv4, ICMP (ping), UDP, TCP (client, une connexion), clients TLS 1.3, HTTP(S), DNS et DHCP. Pas d'IPv6.
 - **Shell** : commandes en français (les noms anglais restent acceptés), historique, saisie accentuée.
 
 ### Compiler et lancer
@@ -144,13 +144,13 @@ Commandes réservées à root : `hexdump`, `memoire`, `creeruser`, `supprimeruse
 
 ### Mise à jour
 
-Chaque release contient `lilos.kernel`, `lilos.maj` (le manifeste) et `lilos.maj.sig`. LilOS n'a pas encore de TLS et GitHub n'offre que HTTPS : téléchargez ces trois fichiers dans un dossier, puis servez-le en HTTP avec `python3 -m http.server 8000`.
-
 ```
 miseajour                        # version et emplacement actuels
-miseajour http://10.0.2.2:8000   # vérifie et installe
+miseajour officielle             # vérifie et installe la dernière version publiée
 redemarrer                       # essaie la nouvelle version
 ```
+
+Chaque release contient `lilos.kernel`, `lilos.maj` (le manifeste) et `lilos.maj.sig`. Pour une machine sans accès à Internet, copiez ces trois fichiers dans un dossier, servez-le avec `python3 -m http.server 8000` et donnez son adresse : `miseajour http://10.0.2.2:8000`.
 
 La version est confirmée à l'ouverture d'une session. Si elle ne va pas jusque-là, le démarrage suivant reprend l'ancienne. Il faut démarrer sur `lilos.img` : l'ISO ne se met pas à jour.
 
