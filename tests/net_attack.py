@@ -143,26 +143,47 @@ for i in range(3000):
     net.send(eth(GUEST_MAC, PEER_MAC, 0x0800, ipv4(PEER_IP, GUEST_IP, 1, icmp_echo(9, i, data=bytes([i % 256]) * 56))))
 # le nombre de reponses depend de la vitesse de l'hote : on attend que le flux
 # se tarisse (3 s sans nouvelle reponse, 40 s au plus) au lieu d'un delai fixe
-def count_replies():
-    with net.lock: return sum(1 for f in net.frames if is_echo_reply(f))
-replies, last_change, end = 0, time.time(), time.time() + 40
-while time.time() < end and time.time() - last_change < 3:
-    time.sleep(0.25)
-    n = count_replies()
-    if n != replies: replies, last_change = n, time.time()
+def attendre_fin():
+    replies, last_change, end = 0, time.time(), time.time() + 40
+    while time.time() < end and time.time() - last_change < 3:
+        time.sleep(0.25)
+        with net.lock: n = sum(1 for f in net.frames if is_echo_reply(f))
+        if n != replies: replies, last_change = n, time.time()
+    return replies
+replies = attendre_fin()
 # on exige que le guest ait repondu (>= 10) sans jamais depasser le nombre d'envois, et qu'il reste utilisable
 check(f"inondation de 3000 pings : {replies} reponses, guest vivant", 10 <= replies <= 3000 and alive())
 
-# 7. tailles de trames extremes, dont des trames plus longues que le maximum Ethernet
 def rx_alive():
     net.clear()
     net.send(eth(b"\xff" * 6, PEER_MAC, 0x0806, arp(1, PEER_MAC, PEER_IP, b"\0" * 6, GUEST_IP)))
     return net.take(is_arp_reply, 3) is not None
+
+# 6 bis. inondation continue de petites trames : le shell doit repondre pendant, et la reception survivre
+arret = threading.Event()
+def inonder():
+    f = eth(GUEST_MAC, PEER_MAC, 0x0800, ipv4(PEER_IP, GUEST_IP, 1, icmp_echo(9, 1, data=b"x" * 56)))
+    bloc = (struct.pack("!I", len(f)) + f) * 200
+    while not arret.is_set(): net.sock.sendall(bloc)
+flot = threading.Thread(target=inonder, daemon=True); flot.start()
+time.sleep(1)
+check("inondation continue : le shell repond pendant", alive())
+arret.set(); flot.join(10)
+attendre_fin()                                                      # QEMU garde en file les trames en trop
+check("inondation continue : la reception reste vivante apres", rx_alive())
+
+# 7. tailles de trames extremes, dont des trames plus longues que le maximum Ethernet
 for size in (14, 15, 33, 34, 59, 60, 61, 1514, 1518, 1519, 1600, 2000, 4000, 9000):
     net.send(GUEST_MAC + os.urandom(max(0, size - 6)))
     time.sleep(0.2)
 check("trames de tailles extremes : guest vivant", alive())
 check("trames surdimensionnees : la reception du pilote reste vivante", rx_alive())
+
+# 7 bis. trame plus grande que l'anneau de reception, dont le contenu imite des en-tetes en boucle
+net.send(GUEST_MAC + b"\0\0" + b"\x00\x00\x3c\x00" * 2248)
+time.sleep(0.5)
+check("trame geante aux en-tetes forges : guest vivant", alive())
+check("trame geante aux en-tetes forges : la reception reste vivante", rx_alive())
 
 # 8. fuzz : trames valides mutees
 rnd = random.Random(1234)

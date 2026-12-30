@@ -161,6 +161,26 @@ int main(void) {
     n = mk_arp(f, 2, stranger, net_ip, (uint8_t *)OUR_MAC);
     net_rx(f, n);
     if (!net_arp_lookup(stranger, m)) FAIL("reponse ARP sollicitee refusee");
+    /* des pings forges ne doivent ni evincer la passerelle, ni gener une resolution en cours */
+    net_arp_flush();
+    net_arp_request(PEER);
+    n = mk_arp(f, 2, PEER, net_ip, (uint8_t *)OUR_MAC);
+    net_rx(f, n);
+    for (int i = 0; i < 20; i++) {
+        uint32_t src = IP4(10, 0, 2, 100 + i);
+        n = mk_echo(f, src, net_ip, 1, (uint16_t)i, 32);
+        net_rx(f, n);
+        n = mk_arp(f, 2, src, net_ip, (uint8_t *)OUR_MAC);
+        net_rx(f, n);
+    }
+    if (!net_arp_lookup(PEER, m)) FAIL("passerelle evincee par des pings forges");
+    net_arp_flush();
+    net_arp_request(stranger);
+    n = mk_echo(f, IP4(10, 0, 2, 101), net_ip, 1, 1, 32);
+    net_rx(f, n);
+    n = mk_arp(f, 2, stranger, net_ip, (uint8_t *)OUR_MAC);
+    net_rx(f, n);
+    if (!net_arp_lookup(stranger, m)) FAIL("resolution ARP detournee par un ping forge");
     printf("arp: ok\n");
 
     /* --- ICMP --- */

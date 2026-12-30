@@ -9,6 +9,9 @@ Les versions suivent [SemVer](https://semver.org/lang/fr/). Chaque image publié
 - `su` et `deconnexion` effacent l'historique : après `su root`, un utilisateur pouvait relire les commandes de root, et restait dans son dossier privé.
 - L'identifiant et le port des requêtes DNS, ainsi que l'identifiant DHCP, viennent du générateur aléatoire et non plus de l'horloge du processeur.
 - Page de garde sous la pile noyau de chaque processus.
+- Une trame Ethernet plus grande que l'anneau de réception pouvait figer la machine depuis le réseau local : le pilote vérifie que chaque trame tient dans ce que la carte a écrit.
+- Une inondation de petites trames ne bloque plus le shell.
+- Des pings à source falsifiée ne peuvent plus chasser la passerelle du cache ARP ni détourner une résolution en cours.
 
 ## 0.5.0 (30 décembre 2026)
 
