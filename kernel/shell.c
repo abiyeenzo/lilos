@@ -69,7 +69,7 @@ static void line_back(struct line *l) {
 static void prompt(void) {
     vga_set_color(UID() == 0 ? 12 : 10, 0);
     kputs(users_name(UID()));
-    vga_set_color(7, 0);
+    vga_reset_color();
     kputs(UID() == 0 ? "# " : "$ ");
 }
 
@@ -221,7 +221,7 @@ static void cmd_color(int argc, char **argv) {
         kputs("usage : couleur <texte 0-15> [fond 0-15]\n");
         return;
     }
-    vga_set_color((uint8_t)fg, (uint8_t)bg);
+    vga_set_default((uint8_t)fg, (uint8_t)bg);
 }
 
 static void cmd_sleep(int argc, char **argv) {
@@ -264,6 +264,8 @@ static void cmd_memtest(int argc, char **argv) {
     (void)argc; (void)argv;
     void *p[32] = { NULL };
     int ok = 1;
+    struct heap_stats before, s;
+    heap_stats(&before);
 
     for (int i = 0; i < 32; i++) {
         p[i] = kmalloc(64 + i * 32);
@@ -279,9 +281,8 @@ static void cmd_memtest(int argc, char **argv) {
     for (int i = 0; i < 32; i += 2) kfree(p[i]);
     for (int i = 1; i < 32; i += 2) kfree(p[i]);
 
-    struct heap_stats s;
-    heap_stats(&s);
-    if (s.used != 0 || s.blocks != 1) ok = 0;
+    heap_stats(&s);                                 /* le heap doit revenir a son etat initial */
+    if (s.used != before.used || s.blocks != before.blocks) ok = 0;
     kprintf("memtest : %s\n", ok ? "OK" : "ÉCHEC");
 }
 
@@ -342,6 +343,7 @@ static void cmd_net(int argc, char **argv) {
         }
         if (UID() != 0) { kputs("permission refusée\n"); return; }
         net_ip = ip; net_gw = gw; net_dns = dns; net_mask = mask;
+        net_arp_flush();
     }
     if (!nic_present()) {
         kputs("aucune carte réseau (RTL8139 attendue : qemu -nic user,model=rtl8139)\n");
@@ -363,8 +365,10 @@ static void cmd_arp(int argc, char **argv) {
     (void)argc; (void)argv;
     uint32_t ip;
     uint8_t m[6];
-    int n = 0;
-    for (int i = 0; net_arp_entry(i, &ip, m); i++, n++) {
+    int n = 0, r;
+    for (int i = 0; (r = net_arp_entry(i, &ip, m)) >= 0; i++) {
+        if (!r) continue;
+        n++;
         kputs("  "); print_ip(ip);
         kprintf("  %02x:%02x:%02x:%02x:%02x:%02x\n", m[0], m[1], m[2], m[3], m[4], m[5]);
     }
@@ -482,6 +486,9 @@ static void cmd_adduser(int argc, char **argv) {
 
 static void cmd_deluser(int argc, char **argv) {
     if (argc < 2) { kputs("usage : supprimeruser <nom>\n"); return; }
+    uint32_t uid;
+    for (int i = 0; users_find_uid(argv[1], &uid) && i <= uid_depth; i++)
+        if (uid_stack[i] == uid && uid != 0) { kputs("suppression impossible (session ouverte)\n"); return; }
     if (users_remove(argv[1])) kputs("suppression impossible (compte inconnu ou root)\n");
     else kputs("compte supprimé avec ses fichiers\n");
 }
@@ -560,8 +567,7 @@ static void cmd_cat(int argc, char **argv) {
     if (argc < 2) { kputs("usage : afficher <fichier>\n"); return; }
     int r = fs_read(argv[1], &d, &len, UID());
     if (r) { fs_report(r); return; }
-    for (uint32_t i = 0; i < len; i++)
-        kputc(d[i] == '\n' || d[i] == '\t' || (d[i] >= 32 && d[i] != 127) ? (char)d[i] : '.');
+    kput_untrusted(d, len);
     if (len && d[len - 1] != '\n') kputc('\n');
 }
 
@@ -820,6 +826,6 @@ void shell_run(uint32_t uid) {
         hist_count++;
         execute(line);
     }
-    vga_set_color(7, 0);
+    vga_set_default(7, 0);
     kputc('\n');
 }

@@ -16,7 +16,8 @@ int nic_send(const uint8_t *f, uint32_t len) {
     if (nsent < 16) { memcpy(sent[nsent], f, len); sent_len[nsent] = len; nsent++; }
     return 0;
 }
-/* la pile n'utilise ni minuterie ni pilote : rien d'autre a simuler */
+static uint32_t now;
+uint32_t timer_ticks(void) { return now; }
 
 static const uint8_t OUR_MAC[6] = { 0x52, 0x54, 0x00, 0x12, 0x34, 0x56 };
 static const uint8_t PEER_MAC[6] = { 0x52, 0x55, 0x0A, 0x00, 0x02, 0x02 };
@@ -122,7 +123,30 @@ int main(void) {
     if (nsent != 1 || rd16(sent[0] + 12) != 0x0806 || rd16(sent[0] + 20) != 2 || memcmp(sent[0], PEER_MAC, 6)) FAIL("reponse ARP");
     if (memcmp(sent[0] + 22, OUR_MAC, 6)) FAIL("MAC de la reponse ARP");
     uint8_t m[6];
+    uint32_t gw = net_gw;
+    net_arp_flush();
+    net_gw = IP4(10, 0, 2, 1);
+    net_rx(f, n);
     if (!net_arp_lookup(PEER, m) || memcmp(m, PEER_MAC, 6)) FAIL("adresse apprise sur requete");
+    /* empoisonnement par requete forgee : une entree connue ne change pas */
+    f[22 + 5] ^= 0x55;
+    net_rx(f, n);
+    if (!net_arp_lookup(PEER, m) || memcmp(m, PEER_MAC, 6)) FAIL("entree ARP remplacee par une requete");
+    /* une entree expire et se redemande */
+    now += 301 * TIMER_HZ;
+    if (net_arp_lookup(PEER, m)) FAIL("entree ARP sans expiration");
+    /* la passerelle ne s'apprend jamais sur requete, seulement en la demandant */
+    net_gw = PEER;
+    net_rx(f, n);
+    if (net_arp_lookup(PEER, m)) FAIL("passerelle apprise sur requete");
+    net_gw = gw;
+    net_arp_request(PEER);
+    n = mk_arp(f, 2, PEER, net_ip, (uint8_t *)OUR_MAC);
+    net_rx(f, n);
+    if (!net_arp_lookup(PEER, m) || memcmp(m, PEER_MAC, 6)) FAIL("passerelle non apprise sur reponse");
+    /* des requetes forgees en masse n'evincent pas une adresse demandee */
+    for (int i = 0; i < 100; i++) { n = mk_arp(f, 1, IP4(10, 0, 2, 100 + i), net_ip, BC); net_rx(f, n); }
+    if (!net_arp_lookup(PEER, m)) FAIL("entree demandee evincee par des requetes");
 
     n = mk_arp(f, 1, PEER, IP4(10, 0, 2, 99), BC);          /* pour une autre machine */
     nsent = 0; net_rx(f, n);

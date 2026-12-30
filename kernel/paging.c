@@ -71,10 +71,12 @@ void paging_init(void) {
         __asm__ volatile ("wrmsr" : : "a"(lo | (1u << 11)), "d"(hi), "c"(0xC0000080));
     }
 
+    /* CR0.EM : x87 et MMX sont refuses. Leurs registres ne sont pas sauvegardes,
+     * ils passeraient donc d'un processus au suivant. */
     __asm__ volatile (
         "mov %0, %%cr3\n"
         "mov %%cr0, %%eax\n"
-        "or $0x80010000, %%eax\n"                               /* PG + WP */
+        "or $0x80010004, %%eax\n"                               /* PG + WP + EM */
         "mov %%eax, %%cr0\n"
         : : "r"((uint32_t)pdpt) : "eax", "memory");
     tss_set_cr3((uint32_t)pdpt);

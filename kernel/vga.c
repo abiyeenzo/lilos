@@ -5,7 +5,7 @@
 
 static volatile uint16_t *const buf = (volatile uint16_t *)0xB8000;
 static int cx, cy;
-static uint8_t attr = 0x07;
+static uint8_t attr = 0x07, attr_default = 0x07;
 
 static uint16_t cell(char c) { return (uint16_t)(uint8_t)c | ((uint16_t)attr << 8); }
 
@@ -43,6 +43,13 @@ void vga_init(void) {
 void vga_set_color(uint8_t fg, uint8_t bg) {
     attr = (uint8_t)((fg & 0x0F) | ((bg & 0x0F) << 4));
 }
+
+void vga_set_default(uint8_t fg, uint8_t bg) {
+    vga_set_color(fg, bg);
+    attr_default = attr;
+}
+
+void vga_reset_color(void) { attr = attr_default; }
 
 /* Point de code Unicode vers la page de code 437 du VGA. */
 static uint8_t cp437(uint32_t cp) {

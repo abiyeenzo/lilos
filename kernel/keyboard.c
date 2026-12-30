@@ -70,8 +70,14 @@ static void on_key(struct regs *r) {
             altgr = !release;
             return;
         }
+        if (code == 0x1D) {             /* Ctrl droit */
+            ctrl = !release;
+            return;
+        }
         if (release) return;
         switch (code) {
+        case 0x1C: push('\n'); break;   /* pave numerique */
+        case 0x35: push('/'); break;
         case 0x48: push(KEY_UP); break;
         case 0x50: push(KEY_DOWN); break;
         case 0x4B: push(KEY_LEFT); break;
@@ -97,8 +103,10 @@ static void on_key(struct regs *r) {
 
     uint32_t c = translate(code, shift, altgr, caps);
     if (!c) return;
+    if (ctrl && c >= 'A' && c <= 'Z') c += 32;      /* meme effet avec Verr. Maj */
     if (ctrl && c == 'c') {             /* Ctrl+C : interrompt le processus utilisateur */
         user_ctrlc();
+        if (user_running()) push(KEY_BREAK);        /* reveille une lecture en cours */
         return;
     }
     if (ctrl && c >= 'a' && c <= 'z') c &= 0x1F;

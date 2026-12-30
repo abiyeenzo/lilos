@@ -53,7 +53,7 @@ def fresh(cpu, cmd, pattern, timeout=15):
 
 vm = boot()
 assert "PANIC" not in vm.text() and "EXCEPTION" not in vm.text()
-check(vm, "version", r"LilOS 0\.3\.0 \(x86")
+check(vm, "version", r"LilOS 0\.4\.0 \(x86")
 check(vm, "echo salut a tous", r"\nsalut a tous\r?\n")
 check(vm, "memtest", r"memtest : OK")
 check(vm, "aide", r"ecrire[\s\S]*calculer")
@@ -64,6 +64,7 @@ check(vm, "write notes.txt bonjour le monde", vmmod.PROMPT)
 check(vm, "append notes.txt seconde ligne", vmmod.PROMPT)
 check(vm, "cat notes.txt", r"bonjour le monde\r?\nseconde ligne")
 check(vm, "ls", r"notes.txt\s+31 octets[\s\S]*1 fichier\(s\), 31 octets")
+check(vm, "memtest", r"memtest : OK")                # meme avec des fichiers sur le heap
 check(vm, "cp notes.txt copie_2.txt", vmmod.PROMPT)
 check(vm, "cat copie_2.txt", r"seconde ligne")
 check(vm, "rm notes.txt", vmmod.PROMPT)
@@ -197,6 +198,16 @@ vm.type("\x03", enter=False)
 ok = vm.wait(r"processus interrompu \(Ctrl\+C\)", since, 10)
 print(("ok     " if ok else "ECHEC  ") + "Ctrl+C sur un processus en boucle")
 if not ok: failures.append("ctrl-c")
+# Ctrl+C interrompt aussi un processus qui attend une ligne
+since = len(vm.text())
+vm.type("lancer saisie")
+vm.wait(r"Votre nom \? ", since, 10)
+vm.type("\x03", enter=False)
+ok = vm.wait(r"processus interrompu \(Ctrl\+C\)", since, 10)
+print(("ok     " if ok else "ECHEC  ") + "Ctrl+C sur un processus en lecture")
+if not ok: failures.append("ctrl-c lecture")
+# mot de passe plus long que le maximum : refuse, sans deborder
+ask(vm, "su", r"Mot de passe", "a" * 71, r"su : mot de passe incorrect")
 check(vm, "lancer moi", r"uid=1000")
 vm.close()
 
@@ -212,6 +223,10 @@ check(vm, "ecrire prive.txt confidentiel", vmmod.PROMPT)
 check(vm, "droits prive.txt 60", vmmod.PROMPT)
 check(vm, "su eve", vmmod.PROMPT)                                # root passe sans mot de passe
 check(vm, "id", r"uid=1001\(eve\)")
+check(vm, "su root", r"Mot de passe")
+vm.type(vmmod.ROOT_PW, delay=0.03)
+check(vm, "supprimeruser eve", r"session ouverte")               # eve est encore dans la pile de su
+check(vm, "deconnexion", vmmod.PROMPT)
 check(vm, "afficher prive.txt", r"permission refusée")           # eve ne lit pas le fichier de root
 check(vm, "lancer lire prive.txt", r"lire : erreur -6")          # meme depuis le mode utilisateur
 check(vm, "ecrire prive.txt piratage", r"permission refusée")

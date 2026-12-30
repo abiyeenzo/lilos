@@ -38,6 +38,8 @@ $(BUILD)/entry.o: kernel/entry.asm | $(BUILD)
 $(BUILD)/%.o: kernel/%.c kernel/lilos.h | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
+$(BUILD)/release.o: kernel/release_key.h
+
 $(BUILD)/user:
 	mkdir -p $(BUILD)/user
 

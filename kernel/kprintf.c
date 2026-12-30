@@ -9,6 +9,25 @@ void kputs(const char *s) {
     while (*s) kputc(*s++);
 }
 
+/* Affiche un texte non fiable : seuls \n, \t et les caracteres imprimables
+ * passent, le reste devient '.'. Les controles C1 (0x80-0x9F, bruts ou codes en
+ * UTF-8) sont refuses aussi : 0x9B vaut ESC [ pour un terminal serie. */
+void kput_untrusted(const uint8_t *s, uint32_t len) {
+    for (uint32_t i = 0; i < len;) {
+        uint8_t c = s[i];
+        uint32_t n = c < 0x80 ? 1 : c >= 0xC2 && c < 0xE0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : c >= 0xF0 && c < 0xF5 ? 4 : 0;
+        int ok = n && n <= len - i;
+        if (n == 1) ok = c == '\n' || c == '\t' || (c >= 32 && c != 127);
+        for (uint32_t j = 1; ok && j < n; j++) ok = (s[i + j] & 0xC0) == 0x80;
+        if (ok && n > 1) {
+            uint8_t d = s[i + 1];
+            if ((c == 0xC2 && d < 0xA0) || (c == 0xE0 && d < 0xA0) || (c == 0xF0 && d < 0x90)) ok = 0;
+        }
+        if (!ok) { kputc('.'); i++; continue; }
+        while (n--) kputc((char)s[i++]);
+    }
+}
+
 static void pad(int n, char c) {
     while (n-- > 0) kputc(c);
 }

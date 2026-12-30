@@ -106,5 +106,27 @@ int main(void) {
     outn = 0; kprintf("%q%"); out[outn] = 0;
     if (strcmp(out, "%q")) FAIL("kprintf format invalide: [%s]", out);
     printf("kprintf: ok\n");
+
+    static const struct { const char *in, *want; } un[] = {
+        { "a\tb\n", "a\tb\n" }, { "caf\xC3\xA9 \xE2\x82\xAC", "caf\xC3\xA9 \xE2\x82\xAC" },
+        { "\x1B[31m\x7F", ".[31m." }, { "\x9B" "31m", ".31m" }, { "\xC2\x9B" "31m", "..31m" },
+        { "\xE0\x82\x9B", "..." }, { "\xF0\x80\x82\x9B", "...." }, { "\xC3", "." }, { "\xE2\x82", ".." },
+    };
+    for (size_t i = 0; i < sizeof un / sizeof un[0]; i++) {
+        outn = 0; kput_untrusted((const uint8_t *)un[i].in, (uint32_t)strlen(un[i].in)); out[outn] = 0;
+        if (strcmp(out, un[i].want)) FAIL("texte non fiable, cas %zu : [%s]", i, out);
+    }
+    for (int it = 0; it < 200000; it++) {
+        uint8_t b[12];
+        uint32_t len = rand() % (sizeof b + 1);
+        for (uint32_t i = 0; i < len; i++) b[i] = rand() % 3 ? 0x80 + rand() % 128 : rand();
+        outn = 0; kput_untrusted(b, len);
+        for (size_t i = 0; i < outn; i++) {
+            uint8_t c = out[i];
+            if ((c < 32 && c != '\n' && c != '\t') || c == 127) FAIL("controle C0 affiche");
+            if (c == 0xC2 && (uint8_t)out[i + 1] < 0xA0) FAIL("controle C1 affiche");
+        }
+    }
+    printf("texte non fiable: ok\n");
     return 0;
 }

@@ -36,26 +36,47 @@ static uint16_t csum_fin(uint32_t sum) {
 /* --- ARP --- */
 
 #define ARP_MAX 8
-static struct { int used; uint32_t ip; uint8_t mac[6]; } arp_cache[ARP_MAX];
+#define ARP_TTL (300u * TIMER_HZ)           /* 5 minutes */
+static struct { int used, asked; uint32_t ip, t; uint8_t mac[6]; } arp_cache[ARP_MAX];
 static int arp_next;
 static uint32_t arp_pending;                /* seule reponse ARP acceptee */
 
-static void arp_learn(uint32_t ip, const uint8_t *mac) {
+static int arp_valid(int i) {
+    return arp_cache[i].used && (uint32_t)(timer_ticks() - arp_cache[i].t) < ARP_TTL;
+}
+
+/* asked : reponse a notre requete. Sinon l'adresse vient d'une requete recue, que
+ * n'importe qui peut forger : elle ne remplace ni n'evince aucune entree valide,
+ * et ne vaut jamais pour la passerelle ou le DNS. */
+static void arp_learn(uint32_t ip, const uint8_t *mac, int asked) {
+    int slot = -1;
     for (int i = 0; i < ARP_MAX; i++) {
-        if (arp_cache[i].used && arp_cache[i].ip == ip) {
-            memcpy(arp_cache[i].mac, mac, 6);
-            return;
-        }
+        if (!arp_valid(i)) { if (slot < 0) slot = i; }
+        else if (arp_cache[i].ip == ip) { slot = i; if (!asked) return; break; }
     }
-    arp_cache[arp_next].used = 1;
-    arp_cache[arp_next].ip = ip;
-    memcpy(arp_cache[arp_next].mac, mac, 6);
-    arp_next = (arp_next + 1) % ARP_MAX;
+    if (!asked && (ip == net_gw || ip == net_dns || ((ip ^ net_ip) & net_mask))) return;
+    for (int i = 0; slot < 0 && i < ARP_MAX; i++)
+        if (!arp_cache[i].asked) slot = i;
+    if (slot < 0) {
+        if (!asked) return;
+        slot = arp_next;
+        arp_next = (arp_next + 1) % ARP_MAX;
+    }
+    arp_cache[slot].used = 1;
+    arp_cache[slot].asked = asked;
+    arp_cache[slot].ip = ip;
+    arp_cache[slot].t = timer_ticks();
+    memcpy(arp_cache[slot].mac, mac, 6);
+}
+
+void net_arp_flush(void) {
+    memset(arp_cache, 0, sizeof(arp_cache));
+    arp_pending = 0;
 }
 
 int net_arp_lookup(uint32_t ip, uint8_t mac[6]) {
     for (int i = 0; i < ARP_MAX; i++) {
-        if (arp_cache[i].used && arp_cache[i].ip == ip) {
+        if (arp_valid(i) && arp_cache[i].ip == ip) {
             memcpy(mac, arp_cache[i].mac, 6);
             return 1;
         }
@@ -63,8 +84,10 @@ int net_arp_lookup(uint32_t ip, uint8_t mac[6]) {
     return 0;
 }
 
+/* Entree i du cache : 1 si valide, 0 si vide ou expiree, -1 apres la derniere. */
 int net_arp_entry(int i, uint32_t *ip, uint8_t mac[6]) {
-    if (i < 0 || i >= ARP_MAX || !arp_cache[i].used) return 0;
+    if (i < 0 || i >= ARP_MAX) return -1;
+    if (!arp_valid(i)) return 0;
     *ip = arp_cache[i].ip;
     memcpy(mac, arp_cache[i].mac, 6);
     return 1;
@@ -103,11 +126,13 @@ static void arp_rx(const uint8_t *p, uint32_t n) {
     uint32_t spa = rd32(p + 14), tpa = rd32(p + 24);
     if (spa == 0 || spa == 0xFFFFFFFF || (sha[0] & 1)) return;      /* expediteur invalide */
 
+    if (net_ip == 0 || spa == net_ip) return;       /* pas encore d'adresse, ou la notre usurpee */
+
     if (op == 1 && tpa == net_ip) {                 /* on nous interroge : on apprend et on repond */
-        arp_learn(spa, sha);
+        arp_learn(spa, sha, 0);
         arp_send(2, sha, spa, sha);
     } else if (op == 2 && spa == arp_pending) {     /* reponse a NOTRE requete seulement */
-        arp_learn(spa, sha);
+        arp_learn(spa, sha, 1);
         arp_pending = 0;
     }
 }
@@ -242,6 +267,7 @@ static void ip_rx(const uint8_t *p, uint32_t n) {
     int bcast = dst == 0xFFFFFFFF || dst == (net_ip | ~net_mask);
     if (!unicast && !bcast) return;
     if (src == 0 || src == 0xFFFFFFFF || src >= 0xE0000000u || src == net_ip) return;   /* source invalide ou usurpee */
+    if ((src >> 24) == 127 || (net_mask && src == (net_ip | ~net_mask))) return;        /* on repondrait en diffusion */
 
     const uint8_t *pay = p + hl;
     uint32_t plen = total - hl;

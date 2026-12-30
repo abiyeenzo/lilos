@@ -26,6 +26,7 @@ static uint32_t next_uid = 1000;
 static void derive(const uint8_t salt[16], const char *pw, uint8_t out[32]) {
     uint8_t buf[32 + 16 + PW_MAX];
     uint32_t pl = (uint32_t)strlen(pw);
+    if (pl > PW_MAX) pl = PW_MAX;                   /* buf est dimensionne pour PW_MAX */
     memcpy(buf, salt, 16);
     memcpy(buf + 16, pw, pl);
     sha256(buf, 16 + pl, out);
@@ -108,7 +109,7 @@ int users_check(const char *name, const char *pw, uint32_t *uid) {
     struct user *u = by_name(name);
     uint8_t h[32];
     derive(u ? u->salt : dummy_salt, pw, h);
-    if (!u || !ct_equal(h, u->hash, 32)) return 0;
+    if (!u || strlen(pw) > PW_MAX || !ct_equal(h, u->hash, 32)) return 0;
     *uid = u->uid;
     return 1;
 }
@@ -191,12 +192,16 @@ int ask_new_password(char *pw, int max) {
     kputs("Nouveau mot de passe (6 caractères minimum) : ");
     read_secret(pw, max);
     if (!users_valid_password(pw)) {
+        memset(pw, 0, (size_t)max);
         kputs("Mot de passe trop court ou trop long.\n");
         return -1;
     }
     kputs("Confirmez le mot de passe : ");
     read_secret(again, sizeof(again));
-    if (strcmp(pw, again)) {
+    int same = !strcmp(pw, again);
+    memset(again, 0, sizeof(again));
+    if (!same) {
+        memset(pw, 0, (size_t)max);
         kputs("Les mots de passe ne correspondent pas.\n");
         return -1;
     }
@@ -209,7 +214,7 @@ static void first_boot(void) {
 
     vga_set_color(14, 0);
     kputs("Première utilisation : création des comptes.\n");
-    vga_set_color(7, 0);
+    vga_reset_color();
     kputs("Compte administrateur (root).\n");
     while (ask_new_password(pw, sizeof(pw)))
         ;

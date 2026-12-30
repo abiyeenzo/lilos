@@ -2,12 +2,13 @@
 
 Cette feuille de route est ouverte : chaque ligne devient un ticket, et chacun peut en prendre une. Dites-le dans le ticket pour qu'on ne travaille pas à deux sur la même chose.
 
-## Fait (0.3)
+## Fait (0.4)
 
 - Noyau 32 bits, paging PAE, W^X, NX, SMEP, piles protégées
 - Mode utilisateur (ring 3), appels système, isolation des processus
 - Comptes multi-utilisateurs, mots de passe salés, droits sur les fichiers
-- Réseau : RTL8139, ARP, IPv4, ICMP, UDP, DNS
+- Réseau : RTL8139, ARP, IPv4, ICMP, UDP, DNS, DHCP
+- Vérification de signatures Ed25519 dans le noyau (commande `verifier`)
 - Shell en français, clavier AZERTY, accents
 - Tests : fuzzers, attaques depuis le mode utilisateur, attaques réseau
 - Releases signées (Ed25519) et site avec démo dans le navigateur
@@ -18,10 +19,8 @@ LilOS doit pouvoir télécharger sa propre mise à jour, en vérifier la signatu
 
 | Brique | Pourquoi |
 | --- | --- |
-| DHCP | obtenir une adresse sur un vrai réseau |
 | TCP | indispensable pour HTTP |
 | Client HTTP | télécharger le manifeste et l'image |
-| Vérification Ed25519 | n'accepter que ce que le projet a signé (la clé publique est dans `release/`) |
 | Pilote disque ATA (PIO) | écrire la nouvelle image sur le disque |
 | Deux emplacements (A/B) et retour arrière | une mise à jour interrompue ne doit pas bloquer le démarrage |
 | Protection contre le retour à une ancienne version | une version signée mais vulnérable ne doit pas être réinstallable |

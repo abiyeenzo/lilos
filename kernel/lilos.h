@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdarg.h>
 
-#define LILOS_VERSION "0.3.0"
+#define LILOS_VERSION "0.4.0"
 
 #define TIMER_HZ     100
 #define HEAP_START   0x100000u
@@ -63,10 +63,13 @@ void vga_init(void);
 void vga_clear(void);
 void vga_putc(char c);
 void vga_set_color(uint8_t fg, uint8_t bg);
+void vga_set_default(uint8_t fg, uint8_t bg);
+void vga_reset_color(void);
 
 /* --- kprintf.c --- */
 void kputc(char c);
 void kputs(const char *s);
+void kput_untrusted(const uint8_t *s, uint32_t len);
 void kprintf(const char *fmt, ...);
 
 /* --- interrupts.c --- */
@@ -99,6 +102,7 @@ void     timer_sleep_ms(uint32_t ms);
 #define KEY_DOWN  0x200001
 #define KEY_LEFT  0x200002
 #define KEY_RIGHT 0x200003
+#define KEY_BREAK 0x200004          /* Ctrl+C pendant un processus */
 void keyboard_init(void);
 int  keyboard_getc(void);
 
@@ -190,6 +194,7 @@ void     net_rx(const uint8_t *frame, uint32_t len);
 int      net_send_ip(uint32_t dst, uint8_t proto, const uint8_t *payload, uint32_t len);
 int      net_send_udp(uint32_t dst, uint16_t sport, uint16_t dport, const uint8_t *data, uint32_t len);
 void     net_arp_request(uint32_t ip);
+void     net_arp_flush(void);
 int      net_arp_lookup(uint32_t ip, uint8_t mac[6]);
 int      net_arp_entry(int i, uint32_t *ip, uint8_t mac[6]);
 int      udp_bind(uint16_t port, udp_handler_t h);
