@@ -132,14 +132,22 @@ int store_sync(void) {
     return save();
 }
 
+#define CHUNK 64
+
 static int blank(int d, uint32_t lba, uint32_t n) {
-    uint8_t s[512];
-    for (; n; n--, lba++) {
-        if (ata_read(d, lba, s, 1)) return STORE_EIO;
-        for (int i = 0; i < 512; i++)
-            if (s[i]) return STORE_ENOTBLANK;
+    int r = STORE_OK;
+    uint8_t *s = kmalloc(CHUNK * 512);
+    if (!s) return STORE_ENOMEM;
+    while (n && !r) {
+        uint32_t c = n < CHUNK ? n : CHUNK;
+        if (ata_read(d, lba, s, c)) r = STORE_EIO;
+        for (uint32_t i = 0; !r && i < c * 512; i++)
+            if (s[i]) r = STORE_ENOTBLANK;
+        n -= c;
+        lba += c;
     }
-    return STORE_OK;
+    kfree(s);
+    return r;
 }
 
 int store_check(int d) {

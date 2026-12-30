@@ -7,7 +7,8 @@
 #define SR_DF   0x20
 #define SR_BSY  0x80
 
-#define SPIN    2000000             /* une lecture de port dure environ 1 us */
+#define TIMEOUT 10                  /* secondes : un disque occupe peut repondre tard */
+#define SPIN_MAX 400000000u         /* si l'horloge CMOS est arretee */
 
 static struct ata_disk disks[ATA_DISKS];
 
@@ -18,21 +19,35 @@ static void delay400(int d) {
     for (int i = 0; i < 4; i++) inb(ctrl(d));
 }
 
-static int wait_idle(int d) {
-    for (int i = 0; i < SPIN; i++)
-        if (!(inb(base(d) + 7) & SR_BSY)) return 0;
+/* Attend BSY a 0 et, si besoin, un etat pret pour les donnees. Le temps est lu sur
+ * l'horloge CMOS : utilisable avant l'activation des interruptions. */
+static int wait_status(int d, int data) {
+    uint8_t last = 0;
+    int seconds = -1;                               /* la premiere lecture ne compte pas */
+    for (uint32_t i = 0; i < SPIN_MAX; i++) {
+        uint8_t s = inb(base(d) + 7);
+        if (!(s & SR_BSY)) {
+            if (!data) return 0;
+            if (s & (SR_ERR | SR_DF)) return -1;
+            if (s & SR_DRQ) return 0;
+        }
+        if (i % 1024 == 0) {
+            outb(0x70, 0);
+            uint8_t now = inb(0x71);
+            if (seconds < 0 || now != last) {
+                last = now;
+                if (++seconds > TIMEOUT) return -1;
+            }
+        }
+    }
     return -1;
 }
 
+static int wait_idle(int d) { return wait_status(d, 0); }
+
 static int wait_data(int d) {
     delay400(d);
-    for (int i = 0; i < SPIN; i++) {
-        uint8_t s = inb(base(d) + 7);
-        if (s & SR_BSY) continue;
-        if (s & (SR_ERR | SR_DF)) return -1;
-        if (s & SR_DRQ) return 0;
-    }
-    return -1;
+    return wait_status(d, 1);
 }
 
 static int identify(int d) {
@@ -73,14 +88,14 @@ const struct ata_disk *ata_get(int d) {
     return d >= 0 && d < ATA_DISKS && disks[d].present ? &disks[d] : NULL;
 }
 
-static int start(int d, uint32_t lba, uint8_t cmd) {
+static int start(int d, uint32_t lba, uint32_t count, uint8_t cmd) {
     const struct ata_disk *k = ata_get(d);
     uint16_t b = base(d);
-    if (!k || lba >= k->sectors || wait_idle(d)) return -1;
+    if (!k || lba >= k->sectors || count > k->sectors - lba || wait_idle(d)) return -1;
     outb(b + 6, (uint8_t)(0xE0 | (d & 1) << 4 | lba >> 24));
     delay400(d);
     if (wait_idle(d)) return -1;
-    outb(b + 2, 1);
+    outb(b + 2, (uint8_t)count);
     outb(b + 3, (uint8_t)lba);
     outb(b + 4, (uint8_t)(lba >> 8));
     outb(b + 5, (uint8_t)(lba >> 16));
@@ -88,29 +103,43 @@ static int start(int d, uint32_t lba, uint8_t cmd) {
     return 0;
 }
 
+#define BLOCK 128                   /* secteurs par commande */
+
 int ata_read(int d, uint32_t lba, void *buf, uint32_t n) {
     uint16_t *p = buf;
-    for (; n; n--, lba++) {
-        if (start(d, lba, 0x20) || wait_data(d)) return -1;
-        for (int i = 0; i < 256; i++) *p++ = inw(base(d));
+    while (n) {
+        uint32_t c = n < BLOCK ? n : BLOCK;
+        if (start(d, lba, c, 0x20)) return -1;
+        for (uint32_t k = 0; k < c; k++) {
+            if (wait_data(d)) return -1;
+            for (int i = 0; i < 256; i++) *p++ = inw(base(d));
+        }
+        n -= c;
+        lba += c;
     }
     return 0;
 }
 
 int ata_write(int d, uint32_t lba, const void *buf, uint32_t n) {
     const uint16_t *p = buf;
-    for (; n; n--, lba++) {
-        if (start(d, lba, 0x30) || wait_data(d)) return -1;
-        for (int i = 0; i < 256; i++) outw(base(d), *p++);
+    while (n) {
+        uint32_t c = n < BLOCK ? n : BLOCK;
+        if (start(d, lba, c, 0x30)) return -1;
+        for (uint32_t k = 0; k < c; k++) {
+            if (wait_data(d)) return -1;
+            for (int i = 0; i < 256; i++) outw(base(d), *p++);
+        }
         delay400(d);
         if (wait_idle(d) || (inb(base(d) + 7) & (SR_ERR | SR_DF))) return -1;
+        n -= c;
+        lba += c;
     }
     return 0;
 }
 
 /* Vide le cache du disque : au retour, les donnees survivent a une coupure. */
 int ata_flush(int d) {
-    if (start(d, 0, 0xE7)) return -1;
+    if (start(d, 0, 0, 0xE7)) return -1;
     delay400(d);
     return wait_idle(d) || (inb(base(d) + 7) & (SR_ERR | SR_DF)) ? -1 : 0;
 }
