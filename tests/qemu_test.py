@@ -86,7 +86,7 @@ def groupe_base():
     check(vm, "rm notes.txt", vmmod.PROMPT)
     check(vm, "cat notes.txt", r"erreur : fichier introuvable")
     check(vm, "rm notes.txt", r"erreur : fichier introuvable")
-    check(vm, "write bad/name x", r"erreur : nom invalide")
+    check(vm, "write bad+name x", r"erreur : nom invalide")
     check(vm, "write " + "a" * 24 + " x", r"erreur : nom invalide")
     check(vm, "write vide", vmmod.PROMPT)
     check(vm, "cat vide", vmmod.PROMPT)
@@ -267,6 +267,45 @@ def groupe_comptes():
     vm.close()
 
 
+def groupe_fichiers():
+    vm = boot()
+    check(vm, "dossier prive", r"root# ")
+    check(vm, "droits prive 60", r"root# ")
+    check(vm, "ecrire prive/secret.txt code", r"root# ")
+    vm.type("deconnexion")
+    vmmod.login(vm, vmmod.USER, vmmod.USER_PW)
+    check(vm, "afficher prive/secret.txt", r"permission refusée")
+    check(vm, "ls prive", r"permission refusée")
+    check(vm, "aller prive", r"permission refusée")
+    check(vm, "dossier docs", r"alice\$ ")
+    check(vm, "dossier docs", r"existe déjà")
+    check(vm, "aller docs", r"alice docs\$ ")
+    check(vm, "ecrire note.txt bonjour", r"docs\$ ")
+    check(vm, "ls", r"alice +note.txt +8 octets\n1 fichier")
+    check(vm, "ou", r"/docs\n")
+    check(vm, "lancer noter prog.txt ring3", r"docs\$ ")
+    check(vm, "afficher /docs/prog.txt", r"\nring3\n")
+    check(vm, "aller ..", r"alice\$ ")
+    check(vm, "ls", r"docs/\n0 fichier|docs/\n.*prive/\n0 fichier|prive/\n.*docs/\n0 fichier")
+    check(vm, "supprimer docs", r"pas vide")
+    check(vm, "afficher docs", r"c'est un dossier")
+    check(vm, "editer docs", r"c'est un dossier")
+
+    # editeur : creation, enregistrement, relecture, puis abandon
+    check(vm, "editer docs/e.txt", r"édition de docs/e.txt")
+    vm.type("été\nfin\x13\x11", enter=False)
+    print(("ok     " if vm.wait(r"édition terminée\s+alice\$ ", 0, 10) else "ECHEC  ") + "quitter l'editeur")
+    check(vm, "afficher docs/e.txt", r"été\nfin\n")
+    n = len(vm.text())
+    check(vm, "editer docs/e.txt", r"édition de docs/e.txt")
+    vm.type("perdu\x11\x11", enter=False)
+    if not vm.wait(r"édition terminée\s+alice\$ ", n, 10):
+        failures.append("editeur")
+        print("ECHEC  abandon dans l'editeur")
+    check(vm, "afficher docs/e.txt", r"docs/e.txt\r?\nété\nfin\n")
+    vm.close()
+
+
 def groupe_reseau():
     vm = boot()                                          # sans carte RTL8139
     check(vm, "reseau", r"aucune carte réseau")
@@ -320,7 +359,7 @@ def groupe_reseau():
         vm.close()
 
 
-GROUPES = {"base": groupe_base, "protections": groupe_protections,
+GROUPES = {"base": groupe_base, "fichiers": groupe_fichiers, "protections": groupe_protections,
            "comptes": groupe_comptes, "reseau": groupe_reseau}
 choisis = sys.argv[2:] or list(GROUPES)
 inconnus = [g for g in choisis if g not in GROUPES]

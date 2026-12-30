@@ -65,6 +65,11 @@ void vga_putc(char c);
 void vga_set_color(uint8_t fg, uint8_t bg);
 void vga_set_default(uint8_t fg, uint8_t bg);
 void vga_reset_color(void);
+void vga_put_at(int x, int y, uint32_t cp, uint8_t color);
+void vga_cursor(int x, int y);
+
+/* editor.c */
+void editor_run(const char *name, uint32_t uid);
 
 /* --- kprintf.c --- */
 void kputc(char c);
@@ -102,6 +107,11 @@ void     timer_sleep_ms(uint32_t ms);
 #define KEY_DOWN  0x200001
 #define KEY_LEFT  0x200002
 #define KEY_RIGHT 0x200003
+#define KEY_HOME  0x200005
+#define KEY_END   0x200006
+#define KEY_PGUP  0x200007
+#define KEY_PGDN  0x200008
+#define KEY_DEL   0x200009
 #define KEY_BREAK 0x200004          /* Ctrl+C pendant un processus */
 void keyboard_init(void);
 int  keyboard_getc(void);
@@ -133,7 +143,8 @@ void rtc_read(struct rtc_time *t);
 #define FS_MAX_FILES 32
 #define FS_USER_FILES 12            /* par utilisateur */
 #define FS_ROOT_FILES 8             /* places gardees pour root */
-#define FS_NAME_MAX  24
+#define FS_NAME_MAX  24             /* un nom, zero final compris */
+#define FS_PATH_MAX  64             /* chemin complet */
 #define FS_FILE_MAX  4096
 #define FS_OK      0
 #define FS_ENAME  (-1)
@@ -141,12 +152,21 @@ void rtc_read(struct rtc_time *t);
 #define FS_EFULL  (-3)
 #define FS_ETOOBIG (-4)
 #define FS_ENOMEM (-5)
-struct fs_info { const char *name; uint32_t size, uid; uint8_t mode; };
+struct fs_info { const char *name; uint32_t size, uid; uint8_t mode, dir; };
 #define FS_EPERM (-6)
+#define FS_EISDIR (-7)
+#define FS_ENOTDIR (-8)
+#define FS_ENOTEMPTY (-9)
+#define FS_EEXIST (-10)
 #define FS_MODE_DEFAULT 064         /* proprietaire lecture+ecriture, autres lecture */
 int  fs_write(const char *name, const void *data, uint32_t len, int append, uint32_t uid);
 int  fs_read(const char *name, const uint8_t **data, uint32_t *len, uint32_t uid);
 int  fs_remove(const char *name, uint32_t uid);
+int  fs_mkdir(const char *name, uint32_t uid);
+int  fs_dir(const char *name, uint32_t uid, char *out);
+int  fs_chdir(const char *name, uint32_t uid);
+const char *fs_cwd(void);
+const char *fs_child(const char *dir, const char *path);
 int  fs_copy(const char *src, const char *dst, uint32_t uid);
 int  fs_chmod(const char *name, uint8_t mode, uint32_t uid);
 int  fs_chown(const char *name, uint32_t new_uid, uint32_t uid);

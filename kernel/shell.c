@@ -70,6 +70,7 @@ static void prompt(void) {
     vga_set_color(UID() == 0 ? 12 : 10, 0);
     kputs(users_name(UID()));
     vga_reset_color();
+    if (fs_cwd()[0]) kprintf(" %s", fs_cwd());
     kputs(UID() == 0 ? "# " : "$ ");
 }
 
@@ -665,13 +666,20 @@ static void mode_str(uint8_t m, char *out) {
 }
 
 static void cmd_ls(int argc, char **argv) {
-    (void)argc; (void)argv;
     struct fs_info f;
     uint32_t total = 0, count = 0;
-    char ms[8];
-    while (fs_list(count, &f)) {
+    char ms[8], dir[FS_PATH_MAX];
+    int r = fs_dir(argc > 1 ? argv[1] : ".", UID(), dir);
+    if (r) { fs_report(r); return; }
+    for (uint32_t i = 0; fs_list(i, &f); i++) {
+        const char *name = fs_child(dir, f.name);
+        if (!name) continue;
         mode_str(f.mode, ms);
-        kprintf("  %s  %-10s %-24s %5u octets\n", ms, users_name(f.uid), f.name, f.size);
+        if (f.dir) {
+            kprintf("  %s  %-10s %s/\n", ms, users_name(f.uid), name);
+            continue;
+        }
+        kprintf("  %s  %-10s %-24s %5u octets\n", ms, users_name(f.uid), name, f.size);
         total += f.size;
         count++;
     }
@@ -679,8 +687,27 @@ static void cmd_ls(int argc, char **argv) {
 }
 
 static void cmd_rm(int argc, char **argv) {
-    if (argc < 2) { kputs("usage : supprimer <fichier>\n"); return; }
+    if (argc < 2) { kputs("usage : supprimer <fichier ou dossier vide>\n"); return; }
     fs_report(fs_remove(argv[1], UID()));
+}
+
+static void cmd_mkdir(int argc, char **argv) {
+    if (argc < 2) { kputs("usage : dossier <nom>\n"); return; }
+    fs_report(fs_mkdir(argv[1], UID()));
+}
+
+static void cmd_cd(int argc, char **argv) {
+    fs_report(fs_chdir(argc > 1 ? argv[1] : "/", UID()));
+}
+
+static void cmd_pwd(int argc, char **argv) {
+    (void)argc; (void)argv;
+    kprintf("/%s\n", fs_cwd());
+}
+
+static void cmd_edit(int argc, char **argv) {
+    if (argc < 2) { kputs("usage : editer <fichier>\n"); return; }
+    editor_run(argv[1], UID());
 }
 
 static void cmd_cp(int argc, char **argv) {
@@ -795,13 +822,17 @@ static const struct command commands[] = {
     { "eteindre", "halt", "éteint (QEMU) ou arrête le processeur", cmd_halt, 1 },
     { "panic", NULL, "provoque un kernel panic", cmd_panic, 1 },
     { "proteger", "protect", "teste les protections : proteger <text|rodata|stack|heap|data|canari>", cmd_protect, 1 },
-    { "ls", "lister", "liste les fichiers", cmd_ls, 0 },
+    { "ls", "lister", "liste les fichiers : ls [dossier]", cmd_ls, 0 },
+    { "dossier", "mkdir", "crée un dossier : dossier <nom>", cmd_mkdir, 0 },
+    { "aller", "cd", "change de dossier : aller [dossier]", cmd_cd, 0 },
+    { "ou", "pwd", "affiche le dossier courant", cmd_pwd, 0 },
+    { "editer", "edit", "éditeur de texte : editer <fichier>", cmd_edit, 0 },
     { "ecrire", "write", "écrit un fichier : ecrire <fichier> [texte]", cmd_write, 0 },
     { "ajouter", "append", "ajoute une ligne : ajouter <fichier> <texte>", cmd_append, 0 },
     { "afficher", "cat", "affiche un fichier", cmd_cat, 0 },
     { "verifier", "verify", "vérifie une signature Ed25519 : verifier <f> <fichier sig> [fichier clé]", cmd_verify, 0 },
     { "copier", "cp", "copie un fichier", cmd_cp, 0 },
-    { "supprimer", "rm", "supprime un fichier", cmd_rm, 0 },
+    { "supprimer", "rm", "supprime un fichier ou un dossier vide", cmd_rm, 0 },
     { "calculer", "calc", "calcule : calculer <a> <+ - * / %> <b>", cmd_calc, 0 },
     { "nulltest", NULL, "lit l'adresse 0 (page fault attendu)", cmd_nulltest, 1 },
     { "stacktest", NULL, "déborde la pile (double fault attendu)", cmd_stacktest, 1 },
@@ -855,6 +886,7 @@ void shell_run(uint32_t uid) {
     uid_depth = 0;
     logout_req = 0;
     hist_count = 0;
+    fs_chdir("/", uid);
     memset(history, 0, sizeof(history));
 
     while (!logout_req) {

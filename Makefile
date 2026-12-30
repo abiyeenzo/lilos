@@ -25,7 +25,7 @@ OBJS  := $(BUILD)/entry.o $(patsubst kernel/%.c,$(BUILD)/%.o,$(C_SRC)) $(USER_OB
 QEMU      := qemu-system-i386
 QEMU_DISK := -drive format=raw,file=$(BUILD)/lilos.img -nic user,model=rtl8139
 
-.PHONY: all iso test-iso test-repro run run-serial test-heap test-lib test-fs test-store test-disk test-sha test-ed25519 test-net test-attack test-netattack fuzz-shell test clean
+.PHONY: all iso test-iso test-repro test-editor run run-serial test-heap test-lib test-fs test-store test-disk test-sha test-ed25519 test-net test-attack test-netattack fuzz-shell test clean
 
 all: $(BUILD)/lilos.img
 
@@ -108,6 +108,11 @@ test-fs: | $(BUILD)
 	gcc -O1 -g -w -DHOST_TEST -Ikernel -fsanitize=address,undefined \
 		tests/fs_fuzz.c kernel/fs.c kernel/heap.c kernel/string.c -o $(BUILD)/fs_fuzz
 	$(BUILD)/fs_fuzz
+
+test-editor: | $(BUILD)
+	gcc -O2 -g -w -DHOST_TEST -Ikernel -fsanitize=address,undefined tests/editor_fuzz.c kernel/editor.c \
+		kernel/fs.c kernel/heap.c kernel/string.c -o $(BUILD)/editor_fuzz
+	$(BUILD)/editor_fuzz
 
 test-store: | $(BUILD)
 	gcc -O2 -g -w -DHOST_TEST -Ikernel -fsanitize=address,undefined tests/store_fuzz.c kernel/store.c \

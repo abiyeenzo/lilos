@@ -262,7 +262,7 @@ static int32_t sys_read_line(uint32_t buf, uint32_t len) {
 void syscall_dispatch(struct regs *r) {
     uint32_t a = r->ebx, b = r->ecx, c = r->edx, d = r->esi;
     int32_t ret = -1;
-    char name[FS_NAME_MAX];
+    char name[FS_PATH_MAX];
 
     if (!cur.active) { r->eax = (uint32_t)-1; return; }
 

@@ -130,3 +130,17 @@ void vga_putc(char ch) {
         scroll();
     update_cursor();
 }
+
+/* Ecriture directe a l'ecran, sans deplacer le curseur du texte. */
+void vga_put_at(int x, int y, uint32_t cp, uint8_t color) {
+    if (x < 0 || x >= VGA_W || y < 0 || y >= VGA_H) return;
+    uint8_t g = cp < 0x80 ? (uint8_t)cp : cp437(cp);
+    buf[y * VGA_W + x] = (uint16_t)(g | (color << 8));
+}
+
+void vga_cursor(int x, int y) {
+    if (x < 0 || x >= VGA_W || y < 0 || y >= VGA_H) return;
+    cx = x;
+    cy = y;
+    update_cursor();
+}

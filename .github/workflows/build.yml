@@ -25,7 +25,7 @@ jobs:
           git diff --exit-code -- site/docs.html || { echo "relancez python3 site/gen-docs.py et commitez site/docs.html"; exit 1; }
 
       - name: Allocateur, fonctions de base, fichiers, crypto, réseau
-        run: make -k -j4 test-heap test-lib test-fs test-store test-sha test-ed25519 test-net
+        run: make -k -j4 test-heap test-lib test-fs test-editor test-store test-sha test-ed25519 test-net
 
       - name: Construction reproductible
         run: make test-repro
@@ -44,6 +44,7 @@ jobs:
       matrix:
         include:
           - { nom: base, commande: python3 tests/qemu_test.py build/lilos.img base }
+          - { nom: fichiers, commande: python3 tests/qemu_test.py build/lilos.img fichiers }
           - { nom: protections, commande: python3 tests/qemu_test.py build/lilos.img protections }
           - { nom: comptes, commande: python3 tests/qemu_test.py build/lilos.img comptes }
           - { nom: réseau, commande: python3 tests/qemu_test.py build/lilos.img reseau }

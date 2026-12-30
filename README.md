@@ -15,7 +15,7 @@ A 32-bit x86 operating system written from scratch: NASM bootloader, C kernel, u
 ### Features
 
 - **Boot**: BIOS boot sector, LBA kernel loading, A20, protected mode. Boots from disk, CD or USB stick.
-- **Kernel**: GDT, IDT, PIC, 100 Hz timer, AZERTY keyboard, VGA text with accents, serial port, checked heap, files with owners and permissions, kept on a dedicated ATA disk.
+- **Kernel**: GDT, IDT, PIC, 100 Hz timer, AZERTY keyboard, VGA text with accents, serial port, checked heap, files and directories with owners and permissions, full-screen text editor (`edit`), kept on a dedicated ATA disk.
 - **Memory**: PAE paging, W^X (read-only code, NX data), SMEP, stack guard page, double fault on its own stack, `-fstack-clash-protection`.
 - **User mode**: ring 3 processes in their own address space, system calls through `int 0x80`, validated pointers, Ctrl+C. A process that touches the kernel is killed and the system carries on.
 - **Accounts**: `root` and regular users, salted passwords (iterated SHA-256), growing delay after failed logins, `su`, file permissions.
@@ -60,7 +60,7 @@ dns example.com
 ### Tests
 
 ```
-make test-heap test-lib test-fs test-store test-sha test-ed25519 test-net   # host tests, ASan and UBSan
+make test-heap test-lib test-fs test-editor test-store test-sha test-ed25519 test-net   # host tests, ASan and UBSan
 make test                 # QEMU: keyboard, accounts, ring 3, network
 make test-attack          # 50 attacks from user mode
 make test-netattack       # hostile packets sent to the VM
@@ -84,7 +84,7 @@ Système d'exploitation x86 32 bits écrit de zéro, en français : bootloader N
 ### Fonctions
 
 - **Démarrage** : secteur de boot BIOS, lecture du noyau par LBA, A20, mode protégé.
-- **Noyau** : GDT, IDT, PIC, timer 100 Hz, clavier AZERTY (AltGr compris), VGA avec accents (UTF-8 vers CP437), port série, heap vérifié, fichiers avec propriétaires et droits, conservés sur un disque ATA dédié.
+- **Noyau** : GDT, IDT, PIC, timer 100 Hz, clavier AZERTY (AltGr compris), VGA avec accents (UTF-8 vers CP437), port série, heap vérifié, fichiers et dossiers avec propriétaires et droits, éditeur de texte plein écran (`editer`), conservés sur un disque ATA dédié.
 - **Mémoire** : paging PAE, W^X (code en lecture seule, données non exécutables via NX), SMEP, page de garde de pile, double fault sur pile dédiée, `-fstack-clash-protection`.
 - **Mode utilisateur** : processus en ring 3 avec leur propre espace d'adressage, appels système par `int 0x80`, pointeurs validés, Ctrl+C. Un processus qui touche au noyau est tué sans arrêter le système.
 - **Multi-utilisateur** : comptes `root` et utilisateurs, mots de passe salés (SHA-256 itéré), connexion avec temporisation après un échec, `su`, droits sur les fichiers, commandes d'administration réservées à root.
@@ -147,7 +147,7 @@ Mémoire physique : `0x7C00` bootloader, `0x10000` noyau, `0x90000` sommet de la
 ### Tests
 
 ```
-make test-heap test-lib test-fs test-store test-sha test-ed25519 test-net   # tests hôte avec ASan et UBSan
+make test-heap test-lib test-fs test-editor test-store test-sha test-ed25519 test-net   # tests hôte avec ASan et UBSan
 make test                                           # QEMU : clavier, comptes, ring 3, réseau
 make test-attack                                    # 50 attaques depuis le mode utilisateur
 make test-disk                                       # données conservées, coupure, disques étrangers
@@ -156,7 +156,7 @@ make test-netattack                                  # paquets hostiles envoyés
 make fuzz-shell SEED=1 ROUNDS=100                   # touches aléatoires dans le shell
 ```
 
-Les tests QEMU tapent de vraies touches AZERTY via le moniteur et lisent la sortie série. Le fuzzer réseau envoie des trames valides, mutées et aléatoires à la pile. `python3 tests/qemu_test.py build/lilos.img comptes` ne lance qu'un groupe (`base`, `protections`, `comptes`, `reseau`). La CI lance tout à chaque push.
+Les tests QEMU tapent de vraies touches AZERTY via le moniteur et lisent la sortie série. Le fuzzer réseau envoie des trames valides, mutées et aléatoires à la pile. `python3 tests/qemu_test.py build/lilos.img comptes` ne lance qu'un groupe (`base`, `protections`, `fichiers`, `comptes`, `reseau`). La CI lance tout à chaque push.
 
 ### Sécurité
 

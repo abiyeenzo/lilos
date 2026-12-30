@@ -26,7 +26,7 @@ Au premier démarrage, LilOS demande un mot de passe root puis crée un compte. 
 
 | Commande | Ce qu'elle vérifie |
 | --- | --- |
-| `make test-heap test-lib test-fs test-store test-sha test-ed25519 test-net` | allocateur, fonctions de base, fichiers, données sur disque, cryptographie, pile réseau (hôte, avec ASan et UBSan) |
+| `make test-heap test-lib test-fs test-editor test-store test-sha test-ed25519 test-net` | allocateur, fonctions de base, fichiers, données sur disque, cryptographie, pile réseau (hôte, avec ASan et UBSan) |
 | `make test` | clavier AZERTY, comptes, mode utilisateur, réseau, dans QEMU |
 | `make test-attack` | 50 attaques depuis un processus non privilégié |
 | `make test-netattack` | paquets hostiles envoyés à la machine virtuelle |
