@@ -38,13 +38,23 @@ int net_ping(uint32_t ip, uint32_t timeout_ms, uint32_t *rtt_ms) {
 
 /* --- DNS --- */
 
-static struct { volatile int done; uint32_t ip; uint16_t id, port; } dns;
+static struct { volatile int done; uint32_t ip; uint16_t id, port; const uint8_t *q; uint32_t qlen; } dns;
+
+static uint8_t lower(uint8_t c) { return c >= 'A' && c <= 'Z' ? (uint8_t)(c + 32) : c; }
+
+/* La reponse doit reprendre la question posee (nom, type, classe). */
+static int same_question(const uint8_t *d, uint32_t n) {
+    if (n < dns.qlen) return 0;
+    for (uint32_t i = 12; i < dns.qlen; i++)
+        if (lower(d[i]) != lower(dns.q[i])) return 0;
+    return 1;
+}
 
 static void dns_rx(uint32_t src, uint16_t sport, const uint8_t *d, uint32_t n) {
     /* seule la reponse du serveur configure, a la bonne requete, est acceptee */
     if (src != net_dns || sport != 53 || dns.done) return;
     uint32_t ip;
-    if (dns_parse_response(d, n, dns.id, &ip)) {
+    if (same_question(d, n) && dns_parse_response(d, n, dns.id, &ip)) {
         dns.ip = ip;
         dns.done = 1;
     }
@@ -68,6 +78,8 @@ int net_resolve(const char *name, uint32_t *ip) {
         dns.done = 0;
         int ql = dns_build_query(name, dns.id, q, sizeof(q));
         if (ql < 0) return -3;
+        dns.q = q;
+        dns.qlen = (uint32_t)ql;
         if (udp_bind(dns.port, dns_rx)) return -4;
 
         uint32_t t0 = timer_ticks();
@@ -145,6 +157,7 @@ int net_dhcp(uint32_t *lease_secs) {
 
     net_ip = offer.ip; net_mask = offer.mask; net_gw = offer.gw;
     if (offer.dns) net_dns = offer.dns;
+    net_arp_flush();                                /* les voisins de l'ancien reseau ne valent plus */
     if (lease_secs) *lease_secs = offer.lease;
     return 0;
 }

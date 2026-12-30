@@ -222,17 +222,8 @@ void user_fault(struct regs *r) {
     kprintf("\nprocessus %s (pid %u) tué : %s", cur.name, cur.pid, exc_name(r->int_no));
     if (r->int_no == 14) kprintf(" à l'adresse %08x", cr2);
     kprintf(" (eip=%08x)\n", r->eip);
-    vga_set_color(7, 0);
+    vga_reset_color();
     user_abort(USER_FAULTED);
-}
-
-static void put_user_text(const uint8_t *s, uint32_t len) {
-    for (uint32_t i = 0; i < len; i++) {
-        uint8_t c = s[i];
-        /* pas de caracteres de controle : ni sequences d'echappement vers le terminal serie */
-        if (c == '\n' || c == '\t' || (c >= 32 && c != 127)) kputc((char)c);
-        else kputc('.');
-    }
 }
 
 static int32_t sys_read_line(uint32_t buf, uint32_t len) {
@@ -268,12 +259,16 @@ void syscall_dispatch(struct regs *r) {
 
     if (!cur.active) { r->eax = (uint32_t)-1; return; }
 
+    /* La porte d'interruption a coupe les interruptions. Sans elles le timer
+     * n'avance plus et une attente (sleep) figerait la machine. */
+    __asm__ volatile ("sti");
+
     switch (r->eax) {
     case 0:                                              /* exit(code) */
-        user_abort((int)a);
+        user_abort((int)(a & 0xFF));                     /* 0-255 : jamais un code interne negatif */
     case 1:                                              /* write(fd, buf, len) */
         if ((a == 1 || a == 2) && c <= 4096 && uptr_ok(b, c, 0)) {
-            put_user_text((const uint8_t *)b, c);
+            kput_untrusted((const uint8_t *)b, c);
             ret = (int32_t)c;
         }
         break;

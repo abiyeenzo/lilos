@@ -11,7 +11,7 @@ body:
     attributes:
       label: Version
       description: Résultat de la commande `version`, ou le commit.
-      placeholder: "LilOS 0.3.0"
+      placeholder: "LilOS 0.4.0"
     validations:
       required: true
   - type: dropdown

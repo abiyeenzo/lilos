@@ -53,7 +53,7 @@ def fresh(cpu, cmd, pattern, timeout=15):
 
 vm = boot()
 assert "PANIC" not in vm.text() and "EXCEPTION" not in vm.text()
-check(vm, "version", r"LilOS 0\.3\.0 \(x86")
+check(vm, "version", r"LilOS 0\.4\.0 \(x86")
 check(vm, "echo salut a tous", r"\nsalut a tous\r?\n")
 check(vm, "memtest", r"memtest : OK")
 check(vm, "aide", r"ecrire[\s\S]*calculer")
@@ -64,6 +64,7 @@ check(vm, "write notes.txt bonjour le monde", vmmod.PROMPT)
 check(vm, "append notes.txt seconde ligne", vmmod.PROMPT)
 check(vm, "cat notes.txt", r"bonjour le monde\r?\nseconde ligne")
 check(vm, "ls", r"notes.txt\s+31 octets[\s\S]*1 fichier\(s\), 31 octets")
+check(vm, "memtest", r"memtest : OK")                # meme avec des fichiers sur le heap
 check(vm, "cp notes.txt copie_2.txt", vmmod.PROMPT)
 check(vm, "cat copie_2.txt", r"seconde ligne")
 check(vm, "rm notes.txt", vmmod.PROMPT)
@@ -197,6 +198,16 @@ vm.type("\x03", enter=False)
 ok = vm.wait(r"processus interrompu \(Ctrl\+C\)", since, 10)
 print(("ok     " if ok else "ECHEC  ") + "Ctrl+C sur un processus en boucle")
 if not ok: failures.append("ctrl-c")
+# Ctrl+C interrompt aussi un processus qui attend une ligne
+since = len(vm.text())
+vm.type("lancer saisie")
+vm.wait(r"Votre nom \? ", since, 10)
+vm.type("\x03", enter=False)
+ok = vm.wait(r"processus interrompu \(Ctrl\+C\)", since, 10)
+print(("ok     " if ok else "ECHEC  ") + "Ctrl+C sur un processus en lecture")
+if not ok: failures.append("ctrl-c lecture")
+# mot de passe plus long que le maximum : refuse, sans deborder
+ask(vm, "su", r"Mot de passe", "a" * 71, r"su : mot de passe incorrect")
 check(vm, "lancer moi", r"uid=1000")
 vm.close()
 
@@ -212,6 +223,10 @@ check(vm, "ecrire prive.txt confidentiel", vmmod.PROMPT)
 check(vm, "droits prive.txt 60", vmmod.PROMPT)
 check(vm, "su eve", vmmod.PROMPT)                                # root passe sans mot de passe
 check(vm, "id", r"uid=1001\(eve\)")
+check(vm, "su root", r"Mot de passe")
+vm.type(vmmod.ROOT_PW, delay=0.03)
+check(vm, "supprimeruser eve", r"session ouverte")               # eve est encore dans la pile de su
+check(vm, "deconnexion", vmmod.PROMPT)
 check(vm, "afficher prive.txt", r"permission refusée")           # eve ne lit pas le fichier de root
 check(vm, "lancer lire prive.txt", r"lire : erreur -6")          # meme depuis le mode utilisateur
 check(vm, "ecrire prive.txt piratage", r"permission refusée")
@@ -270,6 +285,32 @@ vm = boot(user="alice", pw=vmmod.USER_PW, net=True)
 check(vm, "reseau config 10.0.2.20 10.0.2.2 10.0.2.3", r"permission refusée")
 check(vm, "ping 10.0.2.2", r"réponse de 10\.0\.2\.2", 30)      # mais peuvent pinguer
 vm.close()
+
+# verification de signature Ed25519 par le noyau : paire de cles jetable generee par openssl
+import shutil, subprocess, tempfile
+if shutil.which("openssl"):
+    with tempfile.TemporaryDirectory() as td:
+        key, msg, sigf = (os.path.join(td, n) for n in ("k.pem", "m", "m.sig"))
+        subprocess.run(["openssl", "genpkey", "-algorithm", "ed25519", "-out", key], check=True, capture_output=True)
+        open(msg, "wb").write(b"bonjour\n")                 # ce que produit "write m bonjour"
+        subprocess.run(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", msg, "-out", sigf], check=True, capture_output=True)
+        pub = subprocess.run(["openssl", "pkey", "-in", key, "-pubout", "-outform", "DER"], check=True, capture_output=True).stdout[-32:]
+        sig = open(sigf, "rb").read().hex()
+        bad = sig[:-1] + ("1" if sig[-1] == "0" else "0")
+    vm = boot()
+    check(vm, "write m bonjour", vmmod.PROMPT)
+    check(vm, "write sig " + sig[:64], vmmod.PROMPT, 15)
+    check(vm, "append sig " + sig[64:], vmmod.PROMPT, 15)
+    check(vm, "write mauvaise " + bad[:64], vmmod.PROMPT, 15)
+    check(vm, "append mauvaise " + bad[64:], vmmod.PROMPT, 15)
+    check(vm, "write cle " + pub.hex(), vmmod.PROMPT, 15)
+    check(vm, "verifier m sig cle", r"signature valide \(\d+ ms\), clé fournie", 30)
+    check(vm, "verifier m mauvaise cle", r"signature INVALIDE", 30)
+    check(vm, "verifier m sig", r"signature INVALIDE", 30)             # la cle de release n'a pas signe ce fichier
+    check(vm, "verifier m cle", r"64 octets bruts ou 128 chiffres hexadécimaux attendus")
+    check(vm, "verifier absent sig cle", r"erreur : fichier introuvable")
+    check(vm, "verifier m", r"usage : verifier")
+    vm.close()
 
 if failures:
     print(f"{len(failures)} test(s) en echec")

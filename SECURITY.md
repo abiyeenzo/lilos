@@ -14,17 +14,20 @@ LilOS est un système d'exploitation pédagogique. Il n'a pas été audité et n
 - **Isolation noyau et processus** : chaque processus a son espace d'adressage. Les pages du noyau ne sont jamais accessibles en ring 3. Les pointeurs reçus par les appels système sont validés. SMEP empêche le noyau d'exécuter des pages utilisateur.
 - **W^X** : le code est en lecture seule, les données, la pile et le heap ne sont pas exécutables (NX, si le processeur le permet).
 - **Pile** : page de garde, sondes de pile (`-fstack-clash-protection`), double fault sur pile dédiée.
+- **Registres** : x87 et MMX sont désactivés en ring 3, leurs registres ne peuvent pas transporter de données d'un processus à l'autre.
+- **Terminal** : les textes des fichiers et des programmes sont filtrés avant affichage (caractères de contrôle C0 et C1).
 - **Heap** : en-têtes avec magic, pointeurs et double libération détectés.
 - **Comptes** : mots de passe salés et hachés par SHA-256 itéré, comparaison en temps constant, même travail pour un compte inconnu, temporisation après un échec, saisie sans écho.
 - **Droits** : propriétaire et droits de lecture et d'écriture sur chaque fichier, appliqués aussi aux appels système. Les commandes qui exposent ou modifient le noyau sont réservées à root.
 - **Pilote réseau** : le DMA de réception ne peut pas sortir de son tampon (anneau sans WRAP, les trames coupées en fin d'anneau sont recollées par le pilote). Les trames invalides ou surdimensionnées sont sautées, sans réinitialiser la carte.
-- **Réseau** : sommes de contrôle et longueurs vérifiées, fragments ignorés, pas de réponse aux requêtes en diffusion (smurf), réponses ARP acceptées seulement si elles répondent à une requête émise, réponses DNS validées (identifiant, serveur, port source aléatoire, bornes).
+- **Réseau** : sommes de contrôle et longueurs vérifiées, fragments ignorés, pas de réponse aux requêtes en diffusion (smurf), réponses ARP acceptées seulement si elles répondent à une requête émise, requêtes ARP reçues sans effet sur les adresses déjà connues, la passerelle et le DNS, réponses DNS validées (identifiant, serveur, port source aléatoire, question, bornes).
 
 ## Tests d'attaque
 
-- `make test-attack` : 51 attaques lancées depuis un processus utilisateur non privilégié (appels système avec pointeurs hostiles, instructions privilégiées, accès aux ports, drapeaux CPU, débordements). Chaque attaque doit être refusée ou tuer le processus, et le système doit continuer à fonctionner.
+- `make test-attack` : 49 attaques lancées depuis un processus utilisateur non privilégié (appels système avec pointeurs hostiles, instructions privilégiées, accès aux ports, drapeaux CPU, débordements). Chaque attaque doit être refusée ou tuer le processus, et le système doit continuer à fonctionner.
 - `make test-netattack` : un script joue le rôle du réseau et envoie à la VM des paquets hostiles (ARP empoisonné, ping en diffusion, fragments, sommes fausses, inondation, 6000 trames mutées, trames surdimensionnées, fausses réponses DNS).
 - Failles trouvées et corrigées par ces tests : ports d'E/S accessibles depuis le ring 3 (espionnage du clavier, arrêt du système), débordement DMA possible du tampon de réception, réinitialisation incohérente du pilote.
+- Corrigé en 0.4.0 : débordement de pile du noyau par un mot de passe trop long (avant connexion), gel de la machine par l'appel système `sleep`, fuite des registres x87 entre processus, empoisonnement ARP par requête forgée, séquences d'échappement C1 vers le terminal.
 
 ## Limites connues
 

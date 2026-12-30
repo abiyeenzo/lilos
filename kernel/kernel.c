@@ -5,7 +5,7 @@ extern char _end[];
 static void ok(const char *what) {
     vga_set_color(10, 0);
     kputs("[ ok ] ");
-    vga_set_color(7, 0);
+    vga_reset_color();
     kprintf("%s\n", what);
 }
 
@@ -26,7 +26,7 @@ void kmain(void) {
 
     vga_set_color(11, 0);
     kprintf("LilOS %s\n", LILOS_VERSION);
-    vga_set_color(7, 0);
+    vga_reset_color();
     kprintf("kernel de %u Ko chargé à 0x10000\n\n", ((uint32_t)_end - 0x10000) / 1024);
 
     gdt_init();

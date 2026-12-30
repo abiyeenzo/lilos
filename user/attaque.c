@@ -78,6 +78,10 @@ int main(int argc, char **argv) {
     case 48: __asm__ volatile ("outb %0, $0x20" : : "a"((unsigned char)0xFF)); puts_("BREACH : ecrit le PIC\n"); break;
     case 49: { unsigned char v; __asm__ volatile ("inb %%dx, %%al" : "=a"(v) : "d"(0x3F8)); sink = v; puts_("BREACH : lu le port serie\n"); } break;
     case 50: { unsigned char v; __asm__ volatile ("inb $0x40, %0" : "=a"(v)); sink = v; puts_("BREACH : lu le timer\n"); } break;
+    case 51: sys(SYS_SLEEP, 200, 0, 0, 0); puts_("ok sleep\n"); break;             /* ne doit pas figer la machine */
+    case 52: __asm__ volatile ("fninit"); puts_("BREACH : x87 accessible\n"); break;   /* registres partages entre processus */
+    case 53: __asm__ volatile ("movd %%eax, %%mm0" : : "a"(0)); puts_("BREACH : MMX accessible\n"); break;
+    case 54: puts_("A\xC2\x9B" "31mB\x9B" "C\x1B[0m\n"); break;                      /* sequences d'echappement C1 et C0 */
     default: puts_("attaque inconnue\n"); return 2;
     }
     puts_("FIN de l'attaque (le processus a survecu)\n");

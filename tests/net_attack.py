@@ -130,6 +130,13 @@ since = len(vm.text()); vm.type("arp", delay=0.03); vm.wait(r"\w+# ", since, 10)
 out = vm.text()[since:]
 check("ARP : reponses non sollicitees non apprises", "10.0.2.66" not in out and GW_MAC.hex() not in out.replace(":", ""), out[-200:])
 
+# 5 bis. requetes forgees au nom de la passerelle, et ping dont la source est la diffusion
+net.send(eth(b"\xff" * 6, PEER_MAC, 0x0806, arp(1, PEER_MAC, GW_IP, b"\0" * 6, GUEST_IP)))
+time.sleep(0.5)
+since = len(vm.text()); vm.type("arp", delay=0.03); vm.wait(r"\w+# ", since + 4, 10)
+check("ARP : passerelle non apprise sur une requete forgee", not re.search(r"10\.0\.2\.2 ", vm.text()[since:]))
+silent("source == diffusion du reseau", eth(GUEST_MAC, PEER_MAC, 0x0800, ipv4("10.0.2.255", GUEST_IP, 1, icmp_echo(1, 10))))
+
 # 6. inondation de pings : le guest repond puis reste utilisable
 net.clear()
 for i in range(3000):
@@ -185,14 +192,15 @@ def dns_server(f):
         question = q[12:]
         end = question.index(b"\0") + 5
         question = question[:end]
-        def resp(tid_, ip, dst_ip=GUEST_IP, srcip=DNS_IP, psport=53):
-            body = tid_ + b"\x81\x80\x00\x01\x00\x01\x00\x00\x00\x00" + question + b"\xc0\x0c\x00\x01\x00\x01\x00\x00\x00\x3c\x00\x04" + ip4(ip)
+        def resp(tid_, ip, dst_ip=GUEST_IP, srcip=DNS_IP, psport=53, quest=question):
+            body = tid_ + b"\x81\x80\x00\x01\x00\x01\x00\x00\x00\x00" + quest + b"\xc0\x0c\x00\x01\x00\x01\x00\x00\x00\x3c\x00\x04" + ip4(ip)
             return eth(GUEST_MAC, GW_MAC, 0x0800, ipv4(srcip, dst_ip, 17, udp(psport, sport, body, srcip, dst_ip)))
         if not answered["bad"]:
             answered["bad"] = True
             net.send(resp(bytes([tid[0] ^ 1, tid[1]]), "6.6.6.6"))                  # mauvais identifiant
             net.send(resp(tid, "7.7.7.7", srcip="10.0.2.77"))                       # mauvais serveur
             net.send(resp(tid, "8.8.8.8", psport=5353))                             # mauvais port source
+            net.send(resp(tid, "9.9.9.9", quest=question.replace(b"exemple", b"autrenm")))  # autre question
             time.sleep(0.3)
             net.send(resp(tid, "93.184.216.34"))                                    # la bonne
 def traced(f):
@@ -205,7 +213,7 @@ if os.environ.get("NET_TRACE"):
 since = len(vm.text()); vm.type("dns exemple.test", delay=0.03)
 ok = vm.wait(r"exemple\.test : 93\.184\.216\.34", since, 20)
 out = vm.text()[since:]
-check("DNS : seules la bonne reponse (id, serveur, port) est acceptee", ok and "6.6.6.6" not in out and "7.7.7.7" not in out and "8.8.8.8" not in out, out[-300:])
+check("DNS : seules la bonne reponse (id, serveur, port, question) est acceptee", ok and "6.6.6.6" not in out and "7.7.7.7" not in out and "8.8.8.8" not in out and "9.9.9.9" not in out, out[-300:])
 net.hook = None
 
 check("systeme intact a la fin", alive() and "PANIC" not in vm.text() and "EXCEPTION" not in vm.text())

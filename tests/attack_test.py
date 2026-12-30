@@ -37,6 +37,9 @@ ATTACKS = {
     46: (KILLED, "lecture du port clavier 0x60 (espionnage des mots de passe)"),
     47: (KILLED, "ecriture du port PCI 0xCF8"), 48: (KILLED, "ecriture du PIC"),
     49: (KILLED, "lecture du port serie"), 50: (KILLED, "lecture du timer"),
+    51: (r"ok sleep", "sleep court : la machine ne se fige pas"),
+    52: (KILLED, "x87 (registres partages entre processus)"), 53: (KILLED, "MMX"),
+    54: (r"A\.\.31mB\.C\.\[0m", "sequences d'echappement vers le terminal"),
 }
 
 vm = vmmod.Vm(cpu="max")
