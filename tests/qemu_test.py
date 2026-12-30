@@ -312,16 +312,15 @@ def groupe_processus():
     check(vm, "echo toujours la", r"\ntoujours la\n")
     check(vm, "ps", r"root +boucle +prêt\n1 processus")
     n = len(vm.text())
-    vm.type("lancer metronome tic 8 &")
-    vm.type("lancer metronome tac 8 &")
-    vm.wait(r"(?s)(metronome terminé.*){2}", n, 1)
-    time.sleep(3)
+    vm.type("lancer metronome tic 30 &")
+    vm.type("lancer metronome tac 30 &")
+    time.sleep(8)                                        # 30 mots a cinq par seconde
     vm.type("")
     vm.wait(r"(?s)(metronome terminé \(code 0\).*){2}", n, 10)
     sortie = re.findall(r"(tic|tac)\r?\n", vm.text()[n:])
     melange = "tac" in sortie and "tic" in sortie[sortie.index("tac"):]
-    ok = sortie.count("tic") == 8 and sortie.count("tac") == 8 and melange
-    print(("ok     " if ok else "ECHEC  ") + f"deux programmes en alternance : {' '.join(sortie)}")
+    ok = sortie.count("tic") == 30 and sortie.count("tac") == 30 and melange
+    print(("ok     " if ok else "ECHEC  ") + f"deux programmes en alternance : {sortie.count('tic')} tic, {sortie.count('tac')} tac")
     if not ok:
         failures.append("alternance")
     check(vm, "lancer bonjour", r"(?s)onjour.*root# ")                # premier plan avec boucle en fond

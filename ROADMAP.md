@@ -6,6 +6,7 @@ Cette feuille de route est ouverte : chaque ligne devient un ticket, et chacun p
 
 - Noyau 32 bits, paging PAE, W^X, NX, SMEP, piles protégées
 - Mode utilisateur (ring 3), appels système, isolation des processus
+- Ordonnanceur préemptif, programmes en arrière-plan
 - Comptes multi-utilisateurs, mots de passe salés, droits sur les fichiers
 - Réseau : RTL8139, ARP, IPv4, ICMP, UDP, DNS, DHCP
 - Vérification de signatures Ed25519 dans le noyau (commande `verifier`)
@@ -30,7 +31,6 @@ Le TLS viendra plus tard. Tant qu'il manque, la sécurité de la mise à jour re
 
 ## Ensuite
 
-- Ordonnanceur et plusieurs processus en même temps
 - Pilote clavier USB et pilote réseau supplémentaire (e1000)
 - Mémoire virtuelle par processus avec tas utilisateur (`brk`)
 - Une vraie bibliothèque C pour les programmes utilisateur
