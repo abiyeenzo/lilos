@@ -25,11 +25,13 @@ LilOS est un système d'exploitation pédagogique. Il n'a pas été audité et n
 - **Droits** : propriétaire et droits de lecture et d'écriture sur chaque fichier, appliqués aussi aux appels système. Les commandes qui exposent ou modifient le noyau sont réservées à root. Un utilisateur ne peut pas dépasser 12 fichiers sur 32, et 8 places restent à root.
 - **Pilote réseau** : le DMA de réception ne peut pas sortir de son tampon (anneau sans WRAP, les trames coupées en fin d'anneau sont recollées par le pilote). Les trames invalides ou surdimensionnées sont sautées, sans réinitialiser la carte.
 - **Réseau** : sommes de contrôle et longueurs vérifiées, fragments ignorés, pas de réponse aux requêtes en diffusion (smurf), réponses ARP acceptées seulement si elles répondent à une requête émise, requêtes ARP reçues sans effet sur les adresses déjà connues, la passerelle et le DNS, réponses DNS validées (identifiant, serveur, port source aléatoire, question, bornes).
+- **TCP** : numéro de séquence initial et port source aléatoires. Un RST n'est accepté qu'avec le numéro exact attendu, un SYN sur une connexion ouverte est refusé (RFC 5961), et les réponses à ces segments sont limitées à une par centième de seconde. Aucune connexion entrante, aucune réponse sur un port fermé.
 
 ## Tests d'attaque
 
 - `make test-attack` : 50 attaques lancées depuis un processus utilisateur non privilégié (appels système avec pointeurs hostiles, instructions privilégiées, accès aux ports, drapeaux CPU, débordements). Chaque attaque doit être refusée ou tuer le processus, et le système doit continuer à fonctionner.
-- `make test-netattack` : un script joue le rôle du réseau et envoie à la VM des paquets hostiles (ARP empoisonné, ping en diffusion, fragments, sommes fausses, inondation, 6000 trames mutées, trames surdimensionnées, fausses réponses DNS).
+- `make test-netattack` : un script joue le rôle du réseau et envoie à la VM des paquets hostiles (ARP empoisonné, ping en diffusion, fragments, sommes fausses, inondation, 6000 trames mutées, trames surdimensionnées, fausses réponses DNS, RST et données TCP forgés).
+- `make test-net` : le client TCP échange des données avec un serveur simulé qui perd, double, mélange et abîme les trames.
 - Failles trouvées et corrigées par ces tests : ports d'E/S accessibles depuis le ring 3 (espionnage du clavier, arrêt du système), débordement DMA possible du tampon de réception, réinitialisation incohérente du pilote.
 - Corrigé en 0.4.1 : un utilisateur pouvait remplir la table des fichiers et empêcher les autres, root compris, d'en créer.
 - Corrigé en 0.4.0 : débordement de pile du noyau par un mot de passe trop long (avant connexion), gel de la machine par l'appel système `sleep`, fuite des registres x87 entre processus, empoisonnement ARP par requête forgée, séquences d'échappement C1 vers le terminal.
@@ -40,7 +42,8 @@ LilOS est un système d'exploitation pédagogique. Il n'a pas été audité et n
 - L'aléa des adresses ne couvre que la pile des programmes : leur code et le noyau sont à des adresses fixes. Les programmes utilisateur n'ont pas de canari.
 - L'entropie (sels, identifiants DNS) vient du compteur de cycles et des ticks : suffisante pour des valeurs distinctes, pas pour de la cryptographie forte.
 - L'ARP n'authentifie pas : un attaquant sur le même réseau local peut répondre à une requête légitime avant la bonne machine.
-- DNS en clair, sans DNSSEC. Pas de TCP, donc pas de TLS.
+- DNS en clair, sans DNSSEC. TCP sans TLS : quelqu'un placé sur le chemin peut lire et modifier les échanges.
+- TCP est un client réduit : une seule connexion, sortante, un segment en vol, fenêtre de 5840 octets sans mise à l'échelle, segments en désordre jetés puis renvoyés. Une fenêtre distante fermée plus de 30 secondes coupe la connexion.
 - Sans disque préparé, les comptes vivent en RAM et se recréent à chaque démarrage.
 - Les mots de passe transitent par le noyau en clair avant d'être hachés (mémoire effacée après usage).
 

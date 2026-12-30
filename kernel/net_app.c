@@ -1,12 +1,17 @@
 #include "lilos.h"
 
-/* Operations bloquantes au-dessus de la pile reseau : ping et resolution DNS. */
+/* Operations bloquantes au-dessus de la pile reseau : ping, DNS, DHCP, TCP. */
+
+/* Laisse tourner les programmes en arriere-plan pendant l'attente. */
+static void idle(void) {
+    if (!user_yield()) __asm__ volatile ("hlt");
+}
 
 static void wait_ms(uint32_t ms) {
     uint32_t start = timer_ticks(), ticks = (ms * TIMER_HZ + 999) / 1000;
     while ((uint32_t)(timer_ticks() - start) < ticks) {
         net_poll();
-        __asm__ volatile ("hlt");
+        idle();
     }
 }
 
@@ -31,7 +36,7 @@ int net_ping(uint32_t ip, uint32_t timeout_ms, uint32_t *rtt_ms) {
             last_try = timer_ticks() ? timer_ticks() : 1;
             if (net_icmp_echo(ip, id, s) == 0) { sent = 1; t0 = timer_ticks(); }
         }
-        __asm__ volatile ("hlt");
+        idle();
     }
     return -1;
 }
@@ -89,7 +94,7 @@ int net_resolve(const char *name, uint32_t *ip) {
             if (dns.done) { udp_unbind(dns.port); *ip = dns.ip; return 0; }
             if (!sent && net_send_udp(net_dns, dns.port, 53, q, (uint32_t)ql) == 0) sent = 1;
             else if (!sent) wait_ms(50);              /* ARP en cours */
-            __asm__ volatile ("hlt");
+            idle();
         }
         udp_unbind(dns.port);
     }
@@ -126,7 +131,7 @@ static int dhcp_exchange(uint8_t msg, uint8_t want, uint32_t req_ip, uint32_t se
             if (dhcp.type == want || dhcp.type == DHCP_NAK) return dhcp.type;
             dhcp.got = 0;
         }
-        __asm__ volatile ("hlt");
+        idle();
     }
     return 0;
 }
@@ -160,4 +165,53 @@ int net_dhcp(uint32_t *lease_secs) {
     net_arp_flush();                                /* les voisins de l'ancien reseau ne valent plus */
     if (lease_secs) *lease_secs = offer.lease;
     return 0;
+}
+
+/* --- TCP --- */
+
+static void tcp_step(void) {
+    net_poll();
+    tcp_tick();
+}
+
+int net_tcp_connect(uint32_t ip, uint16_t port) {
+    if (!nic_present()) return TCP_NOCARD;
+    int r = tcp_open(ip, port);
+    if (r) return r;
+    while (!(r = tcp_status())) { tcp_step(); idle(); }
+    return r < 0 ? r : 0;
+}
+
+int net_tcp_send(const void *data, uint32_t len) {
+    const uint8_t *p = data;
+    while (len || !tcp_idle()) {
+        if (tcp_status() != 1) return tcp_status() ? tcp_status() : TCP_RESET;
+        uint32_t n = tcp_write(p, len);
+        p += n; len -= n;
+        tcp_step();
+        if (!tcp_idle()) idle();
+    }
+    return 0;
+}
+
+/* Octets lus, 0 en fin de flux, TCP_TIMEOUT si rien n'arrive a temps. */
+int net_tcp_recv(uint8_t *out, uint32_t max, uint32_t timeout_ms) {
+    uint32_t t0 = timer_ticks(), limit = (timeout_ms * TIMER_HZ + 999) / 1000;
+    for (;;) {
+        tcp_step();
+        uint32_t n = tcp_read(out, max);
+        if (n) return (int)n;
+        if (tcp_eof()) return 0;
+        if (tcp_status() != 1) return tcp_status() ? tcp_status() : TCP_RESET;
+        if ((uint32_t)(timer_ticks() - t0) >= limit) return TCP_TIMEOUT;
+        idle();
+    }
+}
+
+/* Ferme proprement, ou coupe si l'autre cote ne suit pas en deux secondes. */
+void net_tcp_close(void) {
+    uint32_t t0 = timer_ticks();
+    tcp_shutdown();
+    while (tcp_status() == 1 && (uint32_t)(timer_ticks() - t0) < 2 * TIMER_HZ) { tcp_step(); idle(); }
+    tcp_abort();
 }

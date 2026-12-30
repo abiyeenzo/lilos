@@ -377,6 +377,31 @@ def groupe_reseau():
     check(vm, "reseau config 1.2.3.4", r"usage : reseau")
     check(vm, "dns .toto", r"impossible de résoudre|nom d'hôte invalide")
     check(vm, "dns " + "a" * 70 + ".com", r"nom d'hôte invalide")
+    # TCP : vrai serveur sur l'hote, vu du guest en 10.0.2.2
+    import socket, threading
+    recu = []
+    srv = socket.create_server(("127.0.0.1", 0))
+    gros = "".join(f"ligne {i:05d}\n" for i in range(2500)).encode()
+
+    def sert():
+        for reponse in (b"bien recu\n", gros):
+            c, _ = srv.accept()
+            recu.append(c.recv(200))
+            c.sendall(reponse)
+            c.close()
+    threading.Thread(target=sert, daemon=True).start()
+    port = srv.getsockname()[1]
+    check(vm, f"tcp 10.0.2.2 {port} salut le monde", r"connecté à 10\.0\.2\.2 port \d+\s+bien recu\s+10 octet\(s\) reçu\(s\)", 20)
+    debut = len(vm.text())
+    check(vm, f"tcp 10.0.2.2 {port} encore", rf"\n{len(gros)} octet\(s\) reçu\(s\)", 40)
+    lignes = re.findall(r"ligne (\d{5})\r?\n", vm.text()[debut:])
+    ok = recu == [b"salut le monde\r\n", b"encore\r\n"] and lignes == [f"{i:05d}" for i in range(2500)]
+    print(("ok     " if ok else "ECHEC  ") + f"TCP : {len(gros)} octets recus dans l'ordre")
+    if not ok:
+        failures.append("tcp")
+    srv.close()
+    check(vm, f"tcp 10.0.2.2 {port} trop tard", r"tcp : (connexion refusée|connexion coupée)", 20)
+    check(vm, "tcp 10.0.2.2 70000", r"usage : tcp")
     if os.environ.get("LILOS_TEST_DNS"):                  # depend de la resolution du poste hote
         check(vm, "dns example.com", r"example\.com : \d+\.\d+\.\d+\.\d+", 20)
     vm.close()

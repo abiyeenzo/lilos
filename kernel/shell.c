@@ -425,6 +425,49 @@ static void cmd_dns(int argc, char **argv) {
     kprintf("%s : ", argv[1]); print_ip(ip); kputc('\n');
 }
 
+static const char *tcp_strerror(int e) {
+    return e == TCP_REFUSED ? "connexion refusée" : e == TCP_RESET ? "connexion coupée" :
+           e == TCP_NOCARD ? "aucune carte réseau" : e == TCP_BUSY ? "connexion déjà en cours" : "délai dépassé";
+}
+
+/* Envoie une ligne et affiche la reponse, au plus 64 Ko et une minute. */
+static void cmd_tcp(int argc, char **argv) {
+    static uint8_t buf[1024];
+    uint32_t ip, total = 0;
+    int32_t port;
+    if (argc < 3 || parse_int(argv[2], &port) || port < 1 || port > 65535) {
+        kputs("usage : tcp <adresse ou nom> <port> [texte]\n");
+        return;
+    }
+    if (resolve_or_report(argv[1], &ip)) return;
+    int r = net_tcp_connect(ip, (uint16_t)port);
+    if (r) { kprintf("tcp : %s\n", tcp_strerror(r)); return; }
+    kputs("connecté à "); print_ip(ip); kprintf(" port %d\n", port);
+    uint32_t len = 0;
+    for (int i = 3; i < argc; i++) {
+        uint32_t l = strlen(argv[i]);
+        if (len + l + 2 > sizeof(buf)) break;
+        memcpy(buf + len, argv[i], l);
+        len += l;
+        buf[len++] = ' ';
+    }
+    if (len) {
+        buf[len - 1] = '\r';
+        buf[len++] = '\n';
+        r = net_tcp_send(buf, len);
+    }
+    uint32_t t0 = timer_ticks();
+    while (!r && total < 65536 && timer_ticks() - t0 < 60 * TIMER_HZ) {
+        int n = net_tcp_recv(buf, sizeof(buf), 3000);
+        if (n <= 0) { r = n == TCP_TIMEOUT ? 0 : n; break; }
+        kput_untrusted(buf, (uint32_t)n);
+        total += (uint32_t)n;
+    }
+    net_tcp_close();
+    if (r) kprintf("\ntcp : %s\n", tcp_strerror(r));
+    kprintf("\n%u octet(s) reçu(s)\n", total);
+}
+
 static void cmd_ping(int argc, char **argv) {
     uint32_t ip, rtt;
     if (argc != 2) { kputs("usage : ping <adresse ou nom>\n"); return; }
@@ -874,6 +917,7 @@ static const struct command commands[] = {
     { "reseau", "net", "état du réseau : reseau [config <ip> <passerelle> <dns> | dhcp]", cmd_net, 0 },
     { "ping", NULL, "ping <adresse ou nom>", cmd_ping, 0 },
     { "dns", "resoudre", "résout un nom : dns <nom>", cmd_dns, 0 },
+    { "tcp", "connecter", "échange avec un serveur : tcp <nom> <port> [texte]", cmd_tcp, 0 },
     { "arp", NULL, "affiche le cache ARP", cmd_arp, 0 },
     { NULL, NULL, NULL, NULL, 0 }
 };

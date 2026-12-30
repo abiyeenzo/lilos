@@ -19,7 +19,7 @@ A 32-bit x86 operating system written from scratch: NASM bootloader, C kernel, u
 - **Memory**: PAE paging, W^X (read-only code, NX data), SMEP, stack guard page, double fault on its own stack, `-fstack-clash-protection`.
 - **User mode**: ring 3 processes in their own address space, system calls through `int 0x80`, validated pointers, Ctrl+C, preemptive scheduler and background programs (`run <name> &`, `ps`, `kill`). A process that touches the kernel is killed and the system carries on.
 - **Accounts**: `root` and regular users, salted passwords (iterated SHA-256), growing delay after failed logins, `su`, file permissions.
-- **Network**: RTL8139 driver, ARP, IPv4, ICMP (ping), UDP, DNS and DHCP clients. No TCP or IPv6 yet.
+- **Network**: RTL8139 driver, ARP, IPv4, ICMP (ping), UDP, TCP (client, one connection), DNS and DHCP clients. No IPv6 yet.
 
 ### Build and run
 
@@ -57,6 +57,7 @@ run metronome tic 20 &   # in the background, the shell stays available
 ps                       # list processes, kill <number> stops one
 ping 10.0.2.2            # gateway
 dns example.com
+tcp 10.0.2.2 8000 hello  # sends a line, prints the reply
 ```
 
 ### Tests
@@ -90,7 +91,7 @@ Système d'exploitation x86 32 bits écrit de zéro, en français : bootloader N
 - **Mémoire** : paging PAE, W^X (code en lecture seule, données non exécutables via NX), SMEP, page de garde de pile, double fault sur pile dédiée, `-fstack-clash-protection`.
 - **Mode utilisateur** : processus en ring 3 avec leur propre espace d'adressage, appels système par `int 0x80`, pointeurs validés, Ctrl+C, ordonnanceur préemptif et programmes en arrière-plan (`lancer <nom> &`, `processus`, `tuer`). Un processus qui touche au noyau est tué sans arrêter le système.
 - **Multi-utilisateur** : comptes `root` et utilisateurs, mots de passe salés (SHA-256 itéré), connexion avec temporisation après un échec, `su`, droits sur les fichiers, commandes d'administration réservées à root.
-- **Réseau** : pilote RTL8139, ARP, IPv4, ICMP (ping), UDP, clients DNS et DHCP. Pas de TCP ni d'IPv6.
+- **Réseau** : pilote RTL8139, ARP, IPv4, ICMP (ping), UDP, TCP (client, une connexion), clients DNS et DHCP. Pas d'IPv6.
 - **Shell** : commandes en français (les noms anglais restent acceptés), historique, saisie accentuée.
 
 ### Compiler et lancer

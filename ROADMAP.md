@@ -8,7 +8,7 @@ Cette feuille de route est ouverte : chaque ligne devient un ticket, et chacun p
 - Mode utilisateur (ring 3), appels système, isolation des processus
 - Ordonnanceur préemptif, programmes en arrière-plan
 - Comptes multi-utilisateurs, mots de passe salés, droits sur les fichiers
-- Réseau : RTL8139, ARP, IPv4, ICMP, UDP, DNS, DHCP
+- Réseau : RTL8139, ARP, IPv4, ICMP, UDP, TCP (client), DNS, DHCP
 - Vérification de signatures Ed25519 dans le noyau (commande `verifier`)
 - Shell en français, clavier AZERTY, accents
 - Tests : fuzzers, attaques depuis le mode utilisateur, attaques réseau
@@ -21,7 +21,6 @@ LilOS doit pouvoir télécharger sa propre mise à jour, en vérifier la signatu
 
 | Brique | Pourquoi |
 | --- | --- |
-| TCP | indispensable pour HTTP |
 | Client HTTP | télécharger le manifeste et l'image |
 | Deux emplacements (A/B) et retour arrière | une mise à jour interrompue ne doit pas bloquer le démarrage |
 | Protection contre le retour à une ancienne version | une version signée mais vulnérable ne doit pas être réinstallable |
