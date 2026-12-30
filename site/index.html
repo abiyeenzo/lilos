@@ -183,18 +183,25 @@ root# ping 10.0.2.2
     <section class="bande" id="telecharger">
       <div class="wrap">
         <h2>Télécharger</h2>
-        <p class="sub">Une image disque brute, à lancer dans QEMU ou sur une machine en mode BIOS. Chaque version est signée et accompagnée de ses empreintes.</p>
+        <p class="sub">Un ISO à lancer dans VirtualBox ou QEMU, à graver ou à copier sur une clé USB, pour une machine en mode BIOS.</p>
 
         <div class="telecharger">
-          <div id="release">
+          <div>
+            <h3>ISO</h3>
+            <p><a class="btn" href="lilos.iso" download>Télécharger l'ISO</a></p>
+            <p>Construit à partir du code actuel, celui de la démo. Empreinte : <a href="lilos.iso.sha256">lilos.iso.sha256</a>.</p>
+            <h3>Dernière version signée</h3>
+            <div id="release">
             <p class="t-dim" id="release-loading">Recherche de la dernière version...</p>
+            </div>
           </div>
           <div>
-            <h3>Lancer l'image</h3>
+            <h3>Lancer l'ISO</h3>
             <pre class="code"><code>qemu-system-i386 \
-  -drive format=raw,file=lilos.img \
+  -cdrom lilos.iso \
   -nic user,model=rtl8139</code></pre>
             <p>Il faut au moins 32 Mo de RAM. Le réseau demande une carte RTL8139, c'est l'option <code>-nic</code>.</p>
+            <p>Sur une clé USB, copiez l'ISO tel quel avec Rufus (mode DD), balenaEtcher ou <code>dd</code>. La clé est entièrement effacée.</p>
 
             <h3>Vérifier le téléchargement</h3>
             <pre class="code"><code>sha256sum -c SHA256SUMS

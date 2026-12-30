@@ -57,6 +57,7 @@
         <pre class="code"><code>git clone https://github.com/abiyeenzo/lilos
 cd lilos
 make            # construit build/lilos.img
+make iso        # construit build/lilos.iso (demande genisoimage)
 make run        # lance dans QEMU, réseau RTL8139 inclus</code></pre>
         <p>Au premier démarrage, LilOS demande le mot de passe de <code>root</code>, puis crée un compte utilisateur. Les comptes et les fichiers vivent en RAM : tout est recréé à chaque démarrage. Il faut au moins 32 Mo de RAM.</p>
         <p>Essayez :</p>

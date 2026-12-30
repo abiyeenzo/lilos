@@ -12,6 +12,7 @@ Il démarre en BIOS, dans QEMU ou sur un PC, avec au moins 32 Mo de RAM. Il a un
 ## Projet
 
 - [Code source](https://github.com/abiyeenzo/lilos)
+- [ISO démarrable](https://abiyeenzo.github.io/lilos/lilos.iso)
 - [Versions signées](https://github.com/abiyeenzo/lilos/releases)
 - [Politique de sécurité](https://github.com/abiyeenzo/lilos/blob/main/SECURITY.md)
 - [Feuille de route](https://github.com/abiyeenzo/lilos/blob/main/ROADMAP.md)

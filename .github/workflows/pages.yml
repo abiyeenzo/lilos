@@ -34,10 +34,10 @@ jobs:
       - name: Dépendances
         run: |
           sudo apt-get update
-          sudo apt-get install -y nasm gcc-multilib
+          sudo apt-get install -y nasm gcc-multilib genisoimage
 
       - name: Compiler l'image pour la démo
-        run: make
+        run: make all iso
 
       - name: Assembler le site
         run: sh site/build.sh _site --image build/lilos.img

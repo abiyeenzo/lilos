@@ -1,0 +1,32 @@
+#!/bin/sh
+# Construit une image ISO qui démarre depuis un CD et, copiée telle quelle, depuis une clé USB.
+#   sh bootloader/iso.sh build/kernel.bin build/lilos.iso
+set -eu
+export LC_ALL=C
+
+kernel="$1"
+iso="$2"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+asm="$(dirname "$0")/bootloader.asm"
+size="$(stat -c %s "$kernel")"
+
+# CD : un secteur de 2048 octets chargé par le BIOS, puis le noyau
+mkdir "$tmp/iso"
+nasm -f bin -DCD -DKERNEL_SECTORS=$(( (size + 2047) / 2048 )) "$asm" -o "$tmp/iso/lilos.bin"
+cat "$kernel" >> "$tmp/iso/lilos.bin"
+truncate -s %2048 "$tmp/iso/lilos.bin"
+cp "$(dirname "$0")/../LICENSE" "$tmp/iso/LICENSE"
+genisoimage -quiet -V LILOS -o "$tmp/lilos.iso" \
+  -b lilos.bin -no-emul-boot -boot-load-size 4 -boot-info-table "$tmp/iso"
+
+# Clé USB : le BIOS lit le secteur 0, laissé libre par ISO 9660. On y met le
+# secteur de démarrage du disque, qui va chercher le noyau à sa place dans l'ISO.
+u32() { od -An -tu4 -j "$1" -N 4 "$tmp/lilos.iso" | tr -d ' '; }
+catalogue="$(u32 $(( 17 * 2048 + 71 )))"
+fichier="$(u32 $(( catalogue * 2048 + 40 )))"
+nasm -f bin -DKERNEL_LBA=$(( (fichier + 1) * 4 )) -DKERNEL_SECTORS=$(( (size + 511) / 512 )) "$asm" -o "$tmp/usb.bin"
+dd if="$tmp/usb.bin" of="$tmp/lilos.iso" conv=notrunc status=none
+
+mv "$tmp/lilos.iso" "$iso"
+chmod 644 "$iso"

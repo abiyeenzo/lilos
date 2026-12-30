@@ -38,7 +38,7 @@
       var left = el("div");
       left.appendChild(el("span", "name", a.name));
       left.appendChild(el("span", "size", fmtSize(a.size)));
-      var link = el("a", "btn small" + (a.name === "lilos.img" ? " primary" : ""), "Télécharger");
+      var link = el("a", "btn small" + (a.name === "lilos.iso" ? " primary" : ""), "Télécharger");
       link.setAttribute("href", a.browser_download_url);
       link.setAttribute("rel", "noopener");
       row.appendChild(left);

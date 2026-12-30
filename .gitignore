@@ -4,3 +4,4 @@ serial.log
 *.img
 __pycache__/
 *.pyc
+*.iso

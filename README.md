@@ -4,7 +4,7 @@ Système d'exploitation x86 32 bits écrit from scratch, en français : bootload
 
 [![Build et test](https://github.com/abiyeenzo/lilos/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/abiyeenzo/lilos/actions/workflows/build.yml) [![Dernière version](https://img.shields.io/github/v/release/abiyeenzo/lilos?label=version)](https://github.com/abiyeenzo/lilos/releases/latest) [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-**[Essayer LilOS dans le navigateur](https://abiyeenzo.github.io/lilos/#demo)** | [Documentation](https://abiyeenzo.github.io/lilos/docs.html) | [Télécharger](https://github.com/abiyeenzo/lilos/releases/latest) | [Nouveautés](CHANGELOG.md)
+**[Essayer LilOS dans le navigateur](https://abiyeenzo.github.io/lilos/#demo)** | [Documentation](https://abiyeenzo.github.io/lilos/docs.html) | [Télécharger l'ISO](https://abiyeenzo.github.io/lilos/#telecharger) | [Nouveautés](CHANGELOG.md)
 
 ![Session LilOS : un programme qui lit la mémoire du noyau est tué, le shell continue](.github/demo.gif)
 
@@ -20,10 +20,11 @@ Système d'exploitation x86 32 bits écrit from scratch, en français : bootload
 
 ## Compiler et lancer
 
-Dépendances : `nasm`, `gcc` avec support 32 bits (`gcc-multilib`), `binutils`, `qemu-system-i386`, `python3`.
+Dépendances : `nasm`, `gcc` avec support 32 bits (`gcc-multilib`), `binutils`, `qemu-system-i386`, `python3`, et `genisoimage` pour l'ISO.
 
 ```
 make              # produit build/lilos.img
+make iso          # produit build/lilos.iso (CD, machine virtuelle, clé USB)
 make run          # lance dans QEMU (réseau RTL8139 inclus)
 make run-serial   # sans fenêtre, sortie sur le terminal
 ```
@@ -65,6 +66,7 @@ Mémoire physique : `0x7C00` bootloader, `0x10000` noyau, `0x90000` sommet de la
 make test-heap test-lib test-fs test-sha test-ed25519 test-net   # tests hôte avec ASan et UBSan
 make test                                           # QEMU : clavier, comptes, ring 3, réseau
 make test-attack                                    # 50 attaques depuis le mode utilisateur
+make test-iso                                        # démarrage de l'ISO en CD et en clé USB
 make test-netattack                                  # paquets hostiles envoyés à la VM
 make fuzz-shell SEED=1 ROUNDS=100                   # touches aléatoires dans le shell
 ```
