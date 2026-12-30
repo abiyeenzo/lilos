@@ -12,18 +12,18 @@ asm="$(dirname "$0")/bootloader.asm"
 size="$(stat -c %s "$kernel")"
 
 # CD : un secteur de 2048 octets chargé par le BIOS, puis le noyau
-mkdir "$tmp/iso"
-nasm -f bin -DCD -DKERNEL_SECTORS=$(( (size + 2047) / 2048 )) "$asm" -o "$tmp/iso/lilos.bin"
-cat "$kernel" >> "$tmp/iso/lilos.bin"
-truncate -s %2048 "$tmp/iso/lilos.bin"
-cp "$(dirname "$0")/../LICENSE" "$tmp/iso/LICENSE"
+mkdir -p "$tmp/cd/racine"
+nasm -f bin -DCD -DKERNEL_SECTORS=$(( (size + 2047) / 2048 )) "$asm" -o "$tmp/cd/racine/lilos.bin"
+cat "$kernel" >> "$tmp/cd/racine/lilos.bin"
+truncate -s %2048 "$tmp/cd/racine/lilos.bin"
+cp "$(dirname "$0")/../LICENSE" "$tmp/cd/racine/LICENSE"
 # Dates fixes (celle du dernier commit) : la meme source donne le meme ISO
 export TZ=UTC
 date="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}"
-find "$tmp/iso" -exec touch -d "@$date" {} +
+find "$tmp/cd" -exec touch -d "@$date" {} +
 genisoimage -quiet -V LILOS -o "$tmp/lilos.iso" \
   -b lilos.bin -no-emul-boot -boot-load-size 4 -boot-info-table \
-  -hide boot.catalog "$tmp/iso"
+  -hide boot.catalog "$tmp/cd/racine"
 
 jour="$(date -d "@$date" +%Y%m%d%H%M%S00)"
 for position in 813 830 864; do
