@@ -15,7 +15,7 @@ A 32-bit x86 operating system written from scratch: NASM bootloader, C kernel, u
 ### Features
 
 - **Boot**: BIOS boot sector, LBA kernel loading, A20, protected mode. Boots from disk, CD or USB stick.
-- **Kernel**: GDT, IDT, PIC, 100 Hz timer, AZERTY keyboard, VGA text with accents, serial port, checked heap, files and directories with owners and permissions, full-screen text editor (`edit`), kept on a dedicated ATA disk.
+- **Kernel**: GDT, IDT, PIC, 100 Hz timer, AZERTY keyboard with numeric keypad, VGA text with accents, serial port, checked heap, files and directories with owners and permissions, full-screen text editor (`edit`), kept on a dedicated ATA disk.
 - **Memory**: PAE paging (32-bit paging on CPUs without PAE), W^X (read-only code, NX data with PAE), SMEP, stack guard page, double fault on its own stack, `-fstack-clash-protection`.
 - **User mode**: ring 3 processes in their own address space, system calls through `int 0x80`, validated pointers, Ctrl+C, preemptive scheduler and background programs (`run <name> &`, `ps`, `kill`). A process that touches the kernel is killed and the system carries on.
 - **Accounts**: `root` and regular users, salted passwords (iterated SHA-256), growing delay after failed logins, `su`, file permissions.
@@ -90,7 +90,7 @@ Système d'exploitation x86 32 bits écrit de zéro, en français : bootloader N
 ### Fonctions
 
 - **Démarrage** : secteur de boot BIOS, lecture du noyau par LBA, A20, mode protégé.
-- **Noyau** : GDT, IDT, PIC, timer 100 Hz, clavier AZERTY (AltGr compris), VGA avec accents (UTF-8 vers CP437), port série, heap vérifié, fichiers et dossiers avec propriétaires et droits, éditeur de texte plein écran (`editer`), conservés sur un disque ATA dédié.
+- **Noyau** : GDT, IDT, PIC, timer 100 Hz, clavier AZERTY (AltGr et pavé numérique compris), VGA avec accents (UTF-8 vers CP437), port série, heap vérifié, fichiers et dossiers avec propriétaires et droits, éditeur de texte plein écran (`editer`), conservés sur un disque ATA dédié.
 - **Mémoire** : paging PAE (32 bits sur un processeur sans PAE), W^X (code en lecture seule, données non exécutables via NX avec PAE), SMEP, page de garde de pile, double fault sur pile dédiée, `-fstack-clash-protection`.
 - **Mode utilisateur** : processus en ring 3 avec leur propre espace d'adressage, appels système par `int 0x80`, pointeurs validés, Ctrl+C, ordonnanceur préemptif et programmes en arrière-plan (`lancer <nom> &`, `processus`, `tuer`). Un processus qui touche au noyau est tué sans arrêter le système.
 - **Multi-utilisateur** : comptes `root` et utilisateurs, mots de passe salés (SHA-256 itéré), connexion avec temporisation après un échec, `su`, droits sur les fichiers, commandes d'administration réservées à root.

@@ -44,6 +44,9 @@ static uint32_t translate(uint8_t code, int shift, int altgr, int caps) {
 static volatile int queue[QSIZE];
 static volatile uint32_t qhead, qtail;
 static int shift, ctrl, caps, altgr, extended;
+static int numlock = 1;
+static int skip;                        /* octets restants de la touche Pause */
+static int leds_pending;
 
 static void push(int k) {
     uint32_t next = (qhead + 1) % QSIZE;
@@ -52,11 +55,57 @@ static void push(int k) {
     qhead = next;
 }
 
+static void kbd_send(uint8_t v) {
+    for (int i = 0; i < 1000 && (inb(0x64) & 2); i++) io_wait();
+    outb(0x60, v);
+}
+
+/* La commande des voyants tient en deux octets : le second part quand le clavier a acquitte le premier. */
+static void leds_update(void) {
+    leds_pending = 1;
+    kbd_send(0xED);
+}
+
+static int nav_key(uint8_t code) {
+    switch (code) {
+    case 0x47: return KEY_HOME;
+    case 0x48: return KEY_UP;
+    case 0x49: return KEY_PGUP;
+    case 0x4B: return KEY_LEFT;
+    case 0x4D: return KEY_RIGHT;
+    case 0x4F: return KEY_END;
+    case 0x50: return KEY_DOWN;
+    case 0x51: return KEY_PGDN;
+    case 0x53: return KEY_DEL;
+    default:   return 0;
+    }
+}
+
+/* Pave numerique : chiffres avec Verr. Num, navigation sans, et l'inverse avec Maj. */
+static int pad_key(uint8_t code) {
+    static const char digits[] = "789-456+1230.";
+    if (code == 0x4A || code == 0x4E || (numlock ^ shift)) return digits[code - 0x47];
+    return nav_key(code);
+}
+
 static void on_key(struct regs *r) {
     (void)r;
     uint8_t sc = inb(0x60);
     random_key(sc);
 
+    if (sc == 0xFA || sc == 0xFE) {     /* reponse a une commande, jamais une touche */
+        if (leds_pending && sc == 0xFA) kbd_send((uint8_t)(numlock << 1 | caps << 2));
+        leds_pending = 0;
+        return;
+    }
+    if (skip) {
+        skip--;
+        return;
+    }
+    if (sc == 0xE1) {                   /* Pause : E1 1D 45, a ne pas prendre pour Ctrl et Verr. Num */
+        skip = 2;
+        return;
+    }
     if (sc == 0xE0) {
         extended = 1;
         return;
@@ -79,15 +128,8 @@ static void on_key(struct regs *r) {
         switch (code) {
         case 0x1C: push('\n'); break;   /* pave numerique */
         case 0x35: push('/'); break;
-        case 0x47: push(KEY_HOME); break;
-        case 0x4F: push(KEY_END); break;
-        case 0x49: push(KEY_PGUP); break;
-        case 0x51: push(KEY_PGDN); break;
-        case 0x53: push(KEY_DEL); break;
-        case 0x48: push(KEY_UP); break;
-        case 0x50: push(KEY_DOWN); break;
-        case 0x4B: push(KEY_LEFT); break;
-        case 0x4D: push(KEY_RIGHT); break;
+        default:
+            if (nav_key(code)) push(nav_key(code));
         }
         return;
     }
@@ -101,11 +143,20 @@ static void on_key(struct regs *r) {
         ctrl = !release;
         return;
     case 0x3A:
-        if (!release) caps = !caps;
+        if (!release) { caps = !caps; leds_update(); }
+        return;
+    case 0x45:
+        if (!release) { numlock = !numlock; leds_update(); }
         return;
     }
 
     if (release) return;
+
+    if (code >= 0x47 && code <= 0x53) {
+        int k = pad_key(code);
+        if (k) push(k);
+        return;
+    }
 
     uint32_t c = translate(code, shift, altgr, caps);
     if (!c) return;
@@ -122,6 +173,7 @@ static void on_key(struct regs *r) {
 void keyboard_init(void) {
     while (inb(0x64) & 1) inb(0x60);   /* vide le buffer du controleur */
     irq_register(1, on_key);
+    leds_update();
 }
 
 int keyboard_getc(void) {

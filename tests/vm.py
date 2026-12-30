@@ -90,6 +90,13 @@ class Vm:
             time.sleep(delay)
             self.drain()
 
+    def keys(self, *noms):
+        """Touches designees par leur nom QEMU, par exemple kp_7 ou num_lock."""
+        for n in noms:
+            self.sock.sendall(f"sendkey {n}\n".encode())
+            time.sleep(0.12)
+            self.drain()
+
     def close(self):
         self.proc.kill()
         self.proc.wait()

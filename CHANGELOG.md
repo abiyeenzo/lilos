@@ -8,6 +8,11 @@ Les versions suivent [SemVer](https://semver.org/lang/fr/). Chaque image publié
 
 - LilOS démarre dans VirtualBox sans réglage : quand le processeur n'a pas PAE, ou que la machine virtuelle le cache, le noyau passe à la pagination 32 bits au lieu de s'arrêter. Sans PAE il n'y a pas de bit NX : les données restent exécutables, les autres protections ne changent pas.
 - Réseau dans VirtualBox : pilotes Intel PRO/1000 (82540EM, 82543GC, 82545EM) et AMD PCnet (PCI II, FAST III), en plus de la RTL8139. La carte est reconnue au démarrage.
+- Pavé numérique complet : chiffres, point, `+` et `-`, avec Verr. Num (actif au démarrage) et navigation quand il est désactivé ou avec Maj. Les voyants Verr. Num et Verr. Maj suivent l'état du clavier.
+
+### Sécurité
+
+- RTL8139 : une trame plus grande que l'anneau de réception, reçue au mauvais moment, écrasait la mémoire du noyau et pouvait figer la machine depuis le réseau local. Le contrôle ajouté en 0.5.1 venait après l'écriture. Le tampon contient maintenant la plus longue trame possible.
 
 ## 0.5.1 (30 décembre 2026)
 

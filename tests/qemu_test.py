@@ -129,6 +129,20 @@ def groupe_base():
     check_raw(vm, "echo éé\b\bx\n", r"\nx\r?\n")
     check(vm, "echo hé", r"\nhé\r?\n")
     check_raw(vm, "\x01\n", r"\nhé\r?\n")             # fleche haut : historique avec accent
+    def pave(texte, touches, attendu):                # pave numerique, Verr. Num actif au demarrage
+        since = len(vm.text())
+        vm.type(texte, enter=False)
+        vm.keys(*touches, "kp_enter")
+        ok = vm.wait(attendu, since)
+        print(("ok     " if ok else "ECHEC  ") + f"pavé numérique {' '.join(touches)}")
+        if not ok:
+            failures.append("pavé numérique " + " ".join(touches))
+    chiffres = [f"kp_{i}" for i in range(10)]
+    pave("echo ", chiffres + ["kp_decimal", "kp_add", "kp_subtract", "kp_multiply", "kp_divide"], r"\n0123456789\.\+-\*/\r?\n")
+    pave("", ["shift-kp_8"], r"\n0123456789\.\+-\*/\r?\n")                   # Maj : fleche haut, historique
+    pave("", ["num_lock", "kp_8", "num_lock", "kp_5"], r"\n0123456789\.\+-\*/5\r?\n")
+    pave("echo ", ["pause", "kp_7", "x"], r"\n7x\r?\n")                      # Pause ne touche pas a Verr. Num
+    pave("echo ", ["caps_lock", "q", "caps_lock", "q"], r"\nAa\r?\n")
     check(vm, "pasunecommande", r"commande inconnue : pasunecommande")
     check(vm, "mem", r"PAE, identité sur 32 Mo, NX (actif|indisponible), W\^X actif")
     vm.close()
