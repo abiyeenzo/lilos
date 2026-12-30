@@ -159,9 +159,10 @@ test-tls:
 
 test-attack: all
 	python3 tests/attack_test.py $(BUILD)/lilos.img
+	python3 tests/attack_test.py $(BUILD)/lilos.img sans-pae
 
 test-netattack: all
-	python3 tests/net_attack.py $(BUILD)/lilos.img
+	for c in rtl8139 e1000 pcnet; do python3 tests/net_attack.py $(BUILD)/lilos.img $$c || exit 1; done
 
 fuzz-shell: all
 	python3 tests/shell_fuzz.py $(SEED) $(ROUNDS) $(BUILD)/lilos.img

@@ -49,8 +49,11 @@ jobs:
           - { nom: protections, commande: python3 tests/qemu_test.py build/lilos.img protections }
           - { nom: comptes, commande: python3 tests/qemu_test.py build/lilos.img comptes }
           - { nom: réseau, commande: python3 tests/qemu_test.py build/lilos.img reseau }
-          - { nom: attaques ring 3, commande: make test-attack }
-          - { nom: attaques réseau, commande: make test-netattack }
+          - { nom: attaques ring 3, commande: python3 tests/attack_test.py build/lilos.img }
+          - { nom: "attaques ring 3, sans PAE", commande: python3 tests/attack_test.py build/lilos.img sans-pae }
+          - { nom: "attaques réseau, RTL8139", commande: python3 tests/net_attack.py build/lilos.img rtl8139 }
+          - { nom: "attaques réseau, e1000", commande: python3 tests/net_attack.py build/lilos.img e1000 }
+          - { nom: "attaques réseau, PCnet", commande: python3 tests/net_attack.py build/lilos.img pcnet }
           - { nom: disque, commande: make test-disk }
           - { nom: mise à jour, commande: make test-maj }
           - { nom: ISO (CD et clé USB), commande: make test-iso }

@@ -129,6 +129,20 @@ def groupe_base():
     check_raw(vm, "echo éé\b\bx\n", r"\nx\r?\n")
     check(vm, "echo hé", r"\nhé\r?\n")
     check_raw(vm, "\x01\n", r"\nhé\r?\n")             # fleche haut : historique avec accent
+    def pave(texte, touches, attendu):                # pave numerique, Verr. Num actif au demarrage
+        since = len(vm.text())
+        vm.type(texte, enter=False)
+        vm.keys(*touches, "kp_enter")
+        ok = vm.wait(attendu, since)
+        print(("ok     " if ok else "ECHEC  ") + f"pavé numérique {' '.join(touches)}")
+        if not ok:
+            failures.append("pavé numérique " + " ".join(touches))
+    chiffres = [f"kp_{i}" for i in range(10)]
+    pave("echo ", chiffres + ["kp_decimal", "kp_add", "kp_subtract", "kp_multiply", "kp_divide"], r"\n0123456789\.\+-\*/\r?\n")
+    pave("", ["shift-kp_8"], r"\n0123456789\.\+-\*/\r?\n")                   # Maj : fleche haut, historique
+    pave("", ["num_lock", "kp_8", "num_lock", "kp_5"], r"\n0123456789\.\+-\*/5\r?\n")
+    pave("echo ", ["pause", "kp_7", "x"], r"\n7x\r?\n")                      # Pause ne touche pas a Verr. Num
+    pave("echo ", ["caps_lock", "q", "caps_lock", "q"], r"\nAa\r?\n")
     check(vm, "pasunecommande", r"commande inconnue : pasunecommande")
     check(vm, "mem", r"PAE, identité sur 32 Mo, NX (actif|indisponible), W\^X actif")
     vm.close()
@@ -147,7 +161,13 @@ def groupe_protections():
     fresh("pentium3", "mem", r"NX indisponible")
 
     # W^X complet avec NX
-    fresh("max", "mem", r"NX actif")
+    # sans PAE : pagination 32 bits, memes droits en ecriture
+    fresh(vmmod.SANS_PAE, "mem", r"paging : 32 bits.*NX indisponible")
+    fresh(vmmod.SANS_PAE, "nulltest", fault + r"page absente, lecture")
+    fresh(vmmod.SANS_PAE, "protect text", fault + r"protection, écriture")
+    fresh(vmmod.SANS_PAE, "protect rodata", fault + r"protection, écriture")
+    fresh(vmmod.SANS_PAE, "stacktest", r"DOUBLE FAULT")
+    fresh("max", "mem", r"PAE.*NX actif")
     fresh("max", "protect text", fault + r"protection, écriture")
     fresh("max", "protect rodata", fault + r"protection, écriture")
     fresh("max", "protect stack", fault + r"protection, exécution")
@@ -383,13 +403,15 @@ def groupe_processus():
 
 
 def groupe_reseau():
-    vm = boot()                                          # sans carte RTL8139
-    check(vm, "reseau", r"aucune carte réseau")
-    check(vm, "ping 10.0.2.2", r"aucune carte réseau")
-    vm.close()
+    for carte in ("rtl8139", "e1000", "pcnet"):
+        print(f"[carte={carte}]")
+        reseau_carte(carte)
+    reseau_reste()
 
-    vm = boot(net=True)
-    check(vm, "reseau", r"carte\s+: RTL8139, MAC [0-9a-f:]{17}[\s\S]*adresse\s+: 10\.0\.2\.15")
+
+def reseau_carte(carte):
+    vm = boot(net=carte)
+    check(vm, "reseau", rf"carte\s+: {vmmod.CARTES[carte]}, MAC [0-9a-f:]{{17}}[\s\S]*adresse\s+: 10\.0\.2\.15")
     check(vm, "arp", r"cache ARP vide")
     check(vm, "ping 10.0.2.2", r"réponse de 10\.0\.2\.2 : temps=\d+ ms[\s\S]*4 envoyé\(s\), 4 reçu\(s\)", 30)
     check(vm, "arp", r"10\.0\.2\.2\s+[0-9a-f]{2}(:[0-9a-f]{2}){5}")   # l'adresse MAC a ete apprise par ARP
@@ -473,6 +495,13 @@ def groupe_reseau():
     srv.close()
     if os.environ.get("LILOS_TEST_DNS"):                  # depend de la resolution du poste hote
         check(vm, "dns example.com", r"example\.com : \d+\.\d+\.\d+\.\d+", 20)
+    vm.close()
+
+
+def reseau_reste():
+    vm = boot()                                          # sans carte
+    check(vm, "reseau", r"aucune carte réseau")
+    check(vm, "ping 10.0.2.2", r"aucune carte réseau")
     vm.close()
 
     # les utilisateurs normaux ne reconfigurent pas le reseau

@@ -51,16 +51,22 @@ void kmain(void) {
     ok("clavier PS/2 (AZERTY)");
     paging_init();
     user_init();
-    ok("paging PAE (32 Mo, W^X, NX, page 0 protégée)");
+    ok(paging_nx_enabled() ? "paging PAE (32 Mo, W^X, NX, page 0 protégée)"
+       : paging_pae_enabled() ? "paging PAE (32 Mo, sans NX, page 0 protégée)"
+       : "paging 32 bits (32 Mo, sans PAE ni NX, page 0 protégée)");
     heap_init(HEAP_START, HEAP_END);
     if (!heap_selftest())
         panic("autotest du heap en échec");
     ok("heap (15 Mo)");
 
-    if (rtl8139_init())
-        ok("réseau RTL8139");
-    else
-        kputs("[    ] pas de carte réseau RTL8139\n");
+    const struct nic *nic = nic_init();
+    if (nic) {
+        char s[40] = "réseau ";
+        strncpy(s + strlen(s), nic->name, sizeof(s) - strlen(s) - 1);
+        ok(s);
+    } else {
+        kputs("[    ] pas de carte réseau reconnue\n");
+    }
 
     ata_init();
     int r = store_init();

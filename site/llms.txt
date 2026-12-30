@@ -2,7 +2,7 @@
 
 > Système d'exploitation x86 32 bits libre (MIT), écrit de zéro en C et en assembleur par Abiye Enzo, avec un shell et une documentation en français. Ce n'est pas une distribution Linux.
 
-Il démarre en BIOS, dans QEMU ou sur un PC, avec au moins 32 Mo de RAM. Il a un mode utilisateur isolé (ring 3), des comptes, des droits sur les fichiers, un réseau (RTL8139, ARP, IPv4, ICMP, UDP, TCP et HTTP clients, DNS, DHCP) et vérifie des signatures Ed25519. Les fichiers vivent en RAM, ou sur un disque ATA réservé à LilOS. Il n'a ni TLS, ni interface graphique, ni UEFI.
+Il démarre en BIOS, dans QEMU ou sur un PC, avec au moins 32 Mo de RAM. Il a un mode utilisateur isolé (ring 3), des comptes, des droits sur les fichiers, un réseau (RTL8139, Intel PRO/1000, AMD PCnet, ARP, IPv4, ICMP, UDP, TCP et HTTP clients, DNS, DHCP) et vérifie des signatures Ed25519. Les fichiers vivent en RAM, ou sur un disque ATA réservé à LilOS. Il n'a ni TLS, ni interface graphique, ni UEFI.
 
 ## Pages
 
@@ -34,7 +34,7 @@ Cliquez sur « Démarrer LilOS » sur cette page. La vraie image du système dé
 
 ### Sur quelles machines fonctionne-t-il ?
 
-Dans QEMU, ou sur un PC x86 qui démarre en mode BIOS, avec au moins 32 Mo de RAM. Le réseau demande une carte RTL8139. L'UEFI n'est pas encore pris en charge.
+Dans QEMU, ou sur un PC x86 qui démarre en mode BIOS, avec au moins 32 Mo de RAM. Le réseau demande une carte RTL8139, Intel PRO/1000 ou AMD PCnet. L'UEFI n'est pas encore pris en charge.
 
 ### Peut-on s'en servir tous les jours ?
 
