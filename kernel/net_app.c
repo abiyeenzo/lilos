@@ -1,6 +1,6 @@
 #include "lilos.h"
 
-/* Operations bloquantes au-dessus de la pile reseau : ping, DNS, DHCP, TCP. */
+/* Operations bloquantes au-dessus de la pile reseau : ping, DNS, DHCP, TCP, HTTP. */
 
 /* Laisse tourner les programmes en arriere-plan pendant l'attente. */
 static void idle(void) {
@@ -214,4 +214,43 @@ void net_tcp_close(void) {
     tcp_shutdown();
     while (tcp_status() == 1 && (uint32_t)(timer_ticks() - t0) < 2 * TIMER_HZ) { tcp_step(); idle(); }
     tcp_abort();
+}
+
+/* --- HTTP --- */
+
+#define HTTP_IDLE   10000               /* ms sans rien recevoir */
+#define HTTP_TOTAL  (300u * TIMER_HZ)   /* un serveur trop lent ne bloque pas le shell */
+
+/* Telecharge url dans buf (max octets). 0, HTTP_E... ou TCP_... */
+int http_get(const char *url, uint8_t *buf, uint32_t max, uint32_t *len, int *status) {
+    static struct http h;
+    static uint8_t chunk[1460];
+    struct http_url u;
+    char req[320];
+    uint32_t ip, t0 = timer_ticks();
+
+    *len = 0;
+    *status = 0;
+    int r = http_parse_url(url, &u);
+    if (r) return r;
+    int n = http_request(&u, req, sizeof(req));
+    if (n < 0) return n;
+    r = net_resolve(u.host, &ip);
+    if (r) return r == -2 ? TCP_NOCARD : HTTP_EDNS;
+    r = net_tcp_connect(ip, u.port);
+    if (r) return r;
+    r = net_tcp_send(req, (uint32_t)n);
+
+    http_begin(&h, buf, max);
+    while (!r && !http_complete(&h)) {
+        n = net_tcp_recv(chunk, sizeof(chunk), HTTP_IDLE);
+        if (n > 0) r = http_feed(&h, chunk, (uint32_t)n);
+        else if (n == 0) { r = http_finish(&h); break; }
+        else r = n;
+        if (!r && timer_ticks() - t0 > HTTP_TOTAL) r = TCP_TIMEOUT;
+    }
+    net_tcp_close();
+    *status = h.status;
+    if (!r) *len = h.got;
+    return r;
 }

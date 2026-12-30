@@ -10,6 +10,7 @@ Les versions suivent [SemVer](https://semver.org/lang/fr/). Chaque image publié
 - Dossiers (`dossier`, `aller`, `ou`) avec propriétaire et droits.
 - Éditeur de texte plein écran (`editer`).
 - Plusieurs programmes à la fois : `lancer <nom> &` en arrière-plan, `processus` pour les lister, `tuer` pour en arrêter un.
+- Client HTTP et commande `http <adresse> [fichier]`.
 - Client TCP et commande `tcp <nom> <port> [texte]`.
 - README en anglais et en français.
 - Construction reproductible de l'image et de l'ISO.

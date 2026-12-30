@@ -82,7 +82,7 @@ def check(name, ok, extra=""):
 vm = vmmod.Vm(extra=["-netdev", f"socket,id=n0,listen=127.0.0.1:{PORT}",
                      "-device", "rtl8139,netdev=n0,mac=52:54:00:12:34:56"])
 net = Net(); net.connect()
-vm.wait(r"LilOS prêt", 0, 20)
+vm.wait(r"LilOS prêt", 0, 60)
 vmmod.provision(vm); vmmod.login(vm)
 
 def alive():

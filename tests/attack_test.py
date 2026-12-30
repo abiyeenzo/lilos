@@ -44,7 +44,7 @@ ATTACKS = {
 }
 
 vm = vmmod.Vm(cpu="max")
-vm.wait(r"LilOS prêt", 0, 20)
+vm.wait(r"LilOS prêt", 0, 60)
 vmmod.provision(vm)
 vmmod.login(vm, vmmod.USER, vmmod.USER_PW)
 

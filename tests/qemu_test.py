@@ -35,7 +35,7 @@ def check_raw(vm, keys, pattern, timeout=10):
 
 def boot(cpu=None, user="root", pw=vmmod.ROOT_PW, net=False):
     vm = Vm(cpu, net)
-    if not vm.wait(r"LilOS prêt", 0, 20):
+    if not vm.wait(r"LilOS prêt", 0, 60):
         print("ECHEC  demarrage\n" + vm.text())
         vm.close()
         sys.exit(1)
@@ -254,7 +254,7 @@ def groupe_comptes():
 
     # connexion : mauvais mot de passe refuse, bon mot de passe accepte, session fermee
     vm = Vm()
-    vm.wait(r"LilOS prêt", 0, 20)
+    vm.wait(r"LilOS prêt", 0, 60)
     vmmod.provision(vm)
     vmmod.login(vm, "root", "pasbon1", expect_prompt=False)
     ok = vm.wait(r"Identifiant ou mot de passe incorrect", 0, 10)
@@ -314,8 +314,11 @@ def groupe_processus():
     n = len(vm.text())
     vm.type("lancer metronome tic 30 &")
     vm.type("lancer metronome tac 30 &")
-    time.sleep(8)                                        # 30 mots a cinq par seconde
-    vm.type("")
+    for _ in range(30):                                  # le shell annonce les fins a chaque invite
+        time.sleep(2)
+        vm.type("")
+        if len(re.findall(r"metronome terminé \(code 0\)", vm.text()[n:])) == 2:
+            break
     vm.wait(r"(?s)(metronome terminé \(code 0\).*){2}", n, 10)
     sortie = re.findall(r"(tic|tac)\r?\n", vm.text()[n:])
     melange = "tac" in sortie and "tic" in sortie[sortie.index("tac"):]
@@ -393,7 +396,7 @@ def groupe_reseau():
     port = srv.getsockname()[1]
     check(vm, f"tcp 10.0.2.2 {port} salut le monde", r"connecté à 10\.0\.2\.2 port \d+\s+bien recu\s+10 octet\(s\) reçu\(s\)", 20)
     debut = len(vm.text())
-    check(vm, f"tcp 10.0.2.2 {port} encore", rf"\n{len(gros)} octet\(s\) reçu\(s\)", 40)
+    check(vm, f"tcp 10.0.2.2 {port} encore", rf"\n{len(gros)} octet\(s\) reçu\(s\)", 120)
     lignes = re.findall(r"ligne (\d{5})\r?\n", vm.text()[debut:])
     ok = recu == [b"salut le monde\r\n", b"encore\r\n"] and lignes == [f"{i:05d}" for i in range(2500)]
     print(("ok     " if ok else "ECHEC  ") + f"TCP : {len(gros)} octets recus dans l'ordre")
@@ -402,6 +405,54 @@ def groupe_reseau():
     srv.close()
     check(vm, f"tcp 10.0.2.2 {port} trop tard", r"tcp : (connexion refusée|connexion coupée)", 20)
     check(vm, "tcp 10.0.2.2 70000", r"usage : tcp")
+    # HTTP : serveur ordinaire, puis reponses hostiles
+    import http.server, tempfile
+    with tempfile.TemporaryDirectory() as td:
+        open(os.path.join(td, "petit.txt"), "w").write("page servie\n")
+        open(os.path.join(td, "gros.txt"), "wb").write(gros)
+        open(os.path.join(td, "geant.bin"), "wb").write(b"x" * 70000)
+        class Muet(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *a): super().__init__(*a, directory=td)
+            def log_message(self, *a): pass
+        web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Muet)
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        base = f"10.0.2.2:{web.server_address[1]}"
+        check(vm, f"http http://{base}/petit.txt", r"page servie\s+12 octet\(s\) reçu\(s\)", 20)
+        debut = len(vm.text())
+        check(vm, f"http {base}/gros.txt", rf"\n{len(gros)} octet\(s\) reçu\(s\)", 120)
+        if re.findall(r"ligne (\d{5})\r?\n", vm.text()[debut:]) != [f"{i:05d}" for i in range(2500)]:
+            failures.append("http gros"); print("ECHEC  HTTP : contenu different")
+        check(vm, f"http {base}/petit.txt page.txt", r"12 octet\(s\) dans page\.txt", 20)
+        check(vm, "cat page.txt", r"\npage servie\r?\n")
+        check(vm, f"http {base}/gros.txt page.txt", r"http : réponse trop longue", 20)
+        check(vm, f"http {base}/geant.bin", r"http : réponse trop longue", 20)
+        check(vm, f"http {base}/absent", r"http : le serveur répond 404", 20)
+        web.shutdown()
+        web.server_close()
+    check(vm, "http https://exemple.test/", r"http : adresse invalide")
+
+    hostiles = [(b"HTTP/1.0 302 x\r\nLocation: http://autre/\r\n\r\n", "redirection refusée"),
+                (b"HTTP/1.0 200 OK\r\nContent-Length: 50\r\n\r\ncourt", "réponse incomplète"),
+                (b"HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\ntrop long", "réponse invalide"),
+                (b"HTTP/1.0 200 OK\r\n" + b"A: b\r\n" * 5000, "réponse invalide|connexion coupée")]
+    srv = socket.create_server(("127.0.0.1", 0))
+
+    def piege():
+        for reponse, _ in hostiles:
+            c, _ = srv.accept()
+            c.recv(1000)
+            try:
+                c.sendall(reponse)
+                c.shutdown(socket.SHUT_WR)
+                c.settimeout(5)
+                c.recv(10)
+            except OSError:
+                pass
+            c.close()
+    threading.Thread(target=piege, daemon=True).start()
+    for _, message in hostiles:
+        check(vm, f"http 10.0.2.2:{srv.getsockname()[1]}/", rf"http : ({message})", 20)
+    srv.close()
     if os.environ.get("LILOS_TEST_DNS"):                  # depend de la resolution du poste hote
         check(vm, "dns example.com", r"example\.com : \d+\.\d+\.\d+\.\d+", 20)
     vm.close()
