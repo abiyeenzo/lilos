@@ -18,6 +18,7 @@ int nic_send(const uint8_t *f, uint32_t len) {
 }
 static uint32_t now;
 uint32_t timer_ticks(void) { return now; }
+void random_bytes(uint8_t *o, int n) { while (n--) *o++ = (uint8_t)rand(); }
 
 static const uint8_t OUR_MAC[6] = { 0x52, 0x54, 0x00, 0x12, 0x34, 0x56 };
 static const uint8_t PEER_MAC[6] = { 0x52, 0x55, 0x0A, 0x00, 0x02, 0x02 };

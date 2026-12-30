@@ -1,9 +1,9 @@
-#include "lilos.h"
+#include "net_wire.h"
 
 /* Pile reseau minimale : Ethernet, ARP, IPv4, ICMP (echo), UDP, DNS.
  * Tout ce qui arrive du reseau est hostile : chaque champ est verifie avant
- * usage et les paquets douteux sont ignores sans reponse. Pas de TCP, pas
- * de fragmentation IP, pas d'IPv6. */
+ * usage et les paquets douteux sont ignores sans reponse. TCP est dans tcp.c.
+ * Pas de fragmentation IP, pas d'IPv6. */
 
 uint8_t  net_mac[6];
 uint32_t net_ip   = IP4(10, 0, 2, 15);      /* reseau utilisateur de QEMU par defaut */
@@ -12,26 +12,6 @@ uint32_t net_gw   = IP4(10, 0, 2, 2);
 uint32_t net_dns  = IP4(10, 0, 2, 3);
 
 static const uint8_t BCAST[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
-
-static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] << 8 | p[1]); }
-static uint32_t rd32(const uint8_t *p) {
-    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
-}
-static void wr16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)(v >> 8); p[1] = (uint8_t)v; }
-static void wr32(uint8_t *p, uint32_t v) {
-    p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16); p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
-}
-
-/* somme de controle Internet (RFC 1071) */
-static uint32_t csum_add(uint32_t sum, const uint8_t *d, uint32_t n) {
-    while (n > 1) { sum += (uint32_t)(d[0] << 8 | d[1]); d += 2; n -= 2; }
-    if (n) sum += (uint32_t)d[0] << 8;
-    return sum;
-}
-static uint16_t csum_fin(uint32_t sum) {
-    while (sum >> 16) sum = (sum & 0xFFFF) + (sum >> 16);
-    return (uint16_t)~sum;
-}
 
 /* --- ARP --- */
 
@@ -227,9 +207,7 @@ int net_send_udp(uint32_t dst, uint16_t sport, uint16_t dport, const uint8_t *da
     if (len > sizeof(seg) - 8) return -2;
     wr16(seg, sport); wr16(seg + 2, dport); wr16(seg + 4, (uint16_t)(8 + len)); wr16(seg + 6, 0);
     memcpy(seg + 8, data, len);
-    uint8_t ph[12];
-    wr32(ph, net_ip); wr32(ph + 4, dst); ph[8] = 0; ph[9] = 17; wr16(ph + 10, (uint16_t)(8 + len));
-    uint16_t c = csum_fin(csum_add(csum_add(0, ph, 12), seg, 8 + len));
+    uint16_t c = csum_l4(net_ip, dst, 17, seg, 8 + len);
     wr16(seg + 6, c ? c : 0xFFFF);
     return net_send_ip(dst, 17, seg, 8 + len);
 }
@@ -239,11 +217,7 @@ static void udp_rx(uint32_t src, uint32_t dst, int unicast, const uint8_t *d, ui
     if (!unicast && rd16(d + 2) != 68) return;      /* diffusion : seulement le port client DHCP */
     uint32_t ulen = rd16(d + 4);
     if (ulen < 8 || ulen > n) return;
-    if (rd16(d + 6)) {                              /* somme de controle facultative en IPv4 */
-        uint8_t ph[12];
-        wr32(ph, src); wr32(ph + 4, dst); ph[8] = 0; ph[9] = 17; wr16(ph + 10, (uint16_t)ulen);
-        if (csum_fin(csum_add(csum_add(0, ph, 12), d, ulen)) != 0) return;
-    }
+    if (rd16(d + 6) && csum_l4(src, dst, 17, d, ulen)) return;     /* facultative en IPv4 */
     uint16_t dport = rd16(d + 2);
     for (int i = 0; i < UDP_SOCKETS; i++) {
         if (sockets[i].h && sockets[i].port == dport) {
@@ -273,6 +247,7 @@ static void ip_rx(const uint8_t *p, uint32_t n) {
     uint32_t plen = total - hl;
     if (p[9] == 1) icmp_rx(src, unicast, pay, plen);
     else if (p[9] == 17) udp_rx(src, dst, unicast, pay, plen);
+    else if (p[9] == 6 && unicast) tcp_rx(src, pay, plen);
 }
 
 void net_init(const uint8_t mac[6]) {

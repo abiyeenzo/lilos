@@ -253,6 +253,28 @@ int      net_ping(uint32_t ip, uint32_t timeout_ms, uint32_t *rtt_ms);
 int      net_resolve(const char *name, uint32_t *ip);
 int      parse_ip(const char *s, uint32_t *ip);
 
+/* --- tcp.c : client TCP, une connexion --- */
+#define TCP_TIMEOUT  (-1)               /* pas de reponse */
+#define TCP_REFUSED  (-2)
+#define TCP_RESET    (-3)               /* coupee par l'autre cote */
+#define TCP_NOCARD   (-4)
+#define TCP_BUSY     (-5)
+int      tcp_open(uint32_t ip, uint16_t port);
+int      tcp_status(void);              /* 0 en cours, 1 etablie, negatif : erreur */
+uint32_t tcp_write(const uint8_t *data, uint32_t len);
+uint32_t tcp_read(uint8_t *out, uint32_t max);
+int      tcp_eof(void);
+int      tcp_idle(void);                /* tout ce qui a ete envoye est acquitte */
+void     tcp_shutdown(void);
+void     tcp_abort(void);
+void     tcp_tick(void);
+void     tcp_rx(uint32_t src, const uint8_t *seg, uint32_t len);
+/* operations bloquantes (net_app.c) */
+int      net_tcp_connect(uint32_t ip, uint16_t port);
+int      net_tcp_send(const void *data, uint32_t len);
+int      net_tcp_recv(uint8_t *out, uint32_t max, uint32_t timeout_ms);
+void     net_tcp_close(void);
+
 /* --- sha512.c, ed25519.c --- */
 struct sha512 { uint64_t h[8]; uint8_t buf[128]; uint32_t n; uint64_t total; };
 void sha512_init(struct sha512 *s);

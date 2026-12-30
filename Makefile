@@ -39,6 +39,7 @@ $(BUILD)/%.o: kernel/%.c kernel/lilos.h | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/release.o: kernel/release_key.h
+$(BUILD)/net.o $(BUILD)/tcp.o: kernel/net_wire.h
 
 $(BUILD)/user:
 	mkdir -p $(BUILD)/user
@@ -133,8 +134,10 @@ test-ed25519: | $(BUILD)
 	$(BUILD)/ed25519_test $(BUILD)/ed25519.vec
 
 test-net: | $(BUILD)
-	gcc -O1 -g -w -Ikernel -fsanitize=address,undefined tests/net_fuzz.c kernel/net.c kernel/string.c -o $(BUILD)/net_fuzz
+	gcc -O1 -g -w -Ikernel -fsanitize=address,undefined tests/net_fuzz.c kernel/net.c kernel/tcp.c kernel/string.c -o $(BUILD)/net_fuzz
 	$(BUILD)/net_fuzz
+	gcc -O1 -g -w -Ikernel -fsanitize=address,undefined tests/tcp_fuzz.c kernel/net.c kernel/tcp.c kernel/string.c -o $(BUILD)/tcp_fuzz
+	$(BUILD)/tcp_fuzz
 
 test-attack: all
 	python3 tests/attack_test.py $(BUILD)/lilos.img

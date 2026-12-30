@@ -216,6 +216,48 @@ out = vm.text()[since:]
 check("DNS : seules la bonne reponse (id, serveur, port, question) est acceptee", ok and "6.6.6.6" not in out and "7.7.7.7" not in out and "8.8.8.8" not in out and "9.9.9.9" not in out, out[-300:])
 net.hook = None
 
+# TCP : un attaquant qui voit la connexion ne peut ni la couper ni y ecrire sans les bons numeros
+def tcp_seg(sp, dp, seq, ack, fl, data=b"", fix=True):
+    seg = struct.pack("!HHIIBBHHH", sp, dp, seq & 0xFFFFFFFF, ack & 0xFFFFFFFF, 0x50, fl, 4000, 0, 0) + data
+    c = csum(ip4(PEER_IP) + ip4(GUEST_IP) + struct.pack("!BBH", 0, 6, len(seg)) + seg)
+    seg = seg[:16] + struct.pack("!H", c if fix else c ^ 0x55) + seg[18:]
+    return eth(GUEST_MAC, PEER_MAC, 0x0800, ipv4(PEER_IP, GUEST_IP, 6, seg))
+def arp_peer(f):
+    if f[12:14] == b"\x08\x06" and f[20:22] == b"\x00\x01" and f[38:42] == ip4(PEER_IP):
+        net.send(eth(GUEST_MAC, PEER_MAC, 0x0806, arp(2, PEER_MAC, PEER_IP, GUEST_MAC, GUEST_IP)))
+is_tcp = lambda f: f[12:14] == b"\x08\x00" and f[23] == 6
+net.hook = arp_peer
+net.clear()
+since = len(vm.text()); vm.type(f"tcp {PEER_IP} 7777 bonjour", delay=0.03)
+syn = net.take(lambda f: is_tcp(f) and f[47] == 2, 10)
+if syn is None:
+    check("TCP : ouverture", False)
+else:
+    sp, dp, iss = struct.unpack("!HHI", syn[34:42])
+    moi, lui = 0x1000, iss + 1
+    net.send(tcp_seg(7777, sp, moi, lui + 7, 0x12))                 # mauvais acquittement
+    net.send(tcp_seg(7777, sp, 0, lui + 7, 0x14))                   # RST sans rapport
+    net.send(tcp_seg(7777, sp, moi, lui, 0x12))
+    moi += 1
+    req = net.take(lambda f: is_tcp(f) and b"bonjour" in f, 10)
+    check("TCP : connexion ouverte malgre des reponses forgees", req is not None)
+    lui += 9
+    net.send(tcp_seg(7777, sp, moi, lui, 0x10))
+    net.send(tcp_seg(7777, sp, moi + 1, lui, 0x14))                 # RST dans la fenetre, pas exact
+    net.send(tcp_seg(7777, sp, moi + 50000, lui, 0x14))
+    net.send(tcp_seg(7777, sp, moi, lui, 0x02))                     # SYN sur connexion ouverte
+    net.send(tcp_seg(7777, sp, moi + 9000, lui, 0x18, b"PIRATE1"))  # hors fenetre
+    net.send(tcp_seg(7777, sp, moi, lui + 500, 0x18, b"PIRATE2"))   # acquitte le futur
+    net.send(tcp_seg(7777, sp, moi, lui, 0x18, b"PIRATE3", fix=False))
+    net.send(tcp_seg(7778, sp, moi, lui, 0x18, b"PIRATE4"))
+    time.sleep(0.3)
+    net.send(tcp_seg(7777, sp, moi, lui, 0x18, b"vraie reponse\n"))
+    net.send(tcp_seg(7777, sp, moi + 14, lui, 0x11))
+    ok = vm.wait(r"\n14 octet\(s\) reçu\(s\)", since, 15)
+    out = vm.text()[since:]
+    check("TCP : RST, SYN et donnees hors sequence ignores", ok and "vraie reponse" in out and "PIRATE" not in out, out[-300:])
+net.hook = None
+
 check("systeme intact a la fin", alive() and "PANIC" not in vm.text() and "EXCEPTION" not in vm.text())
 vm.close()
 if failures:

@@ -2,7 +2,7 @@
 
 > Système d'exploitation x86 32 bits libre (MIT), écrit de zéro en C et en assembleur par Abiye Enzo, avec un shell et une documentation en français. Ce n'est pas une distribution Linux.
 
-Il démarre en BIOS, dans QEMU ou sur un PC, avec au moins 32 Mo de RAM. Il a un mode utilisateur isolé (ring 3), des comptes, des droits sur les fichiers, un réseau (RTL8139, ARP, IPv4, ICMP, UDP, DNS, DHCP) et vérifie des signatures Ed25519. Les fichiers vivent en RAM. Il n'a ni TCP, ni interface graphique, ni UEFI.
+Il démarre en BIOS, dans QEMU ou sur un PC, avec au moins 32 Mo de RAM. Il a un mode utilisateur isolé (ring 3), des comptes, des droits sur les fichiers, un réseau (RTL8139, ARP, IPv4, ICMP, UDP, TCP client, DNS, DHCP) et vérifie des signatures Ed25519. Les fichiers vivent en RAM, ou sur un disque ATA réservé à LilOS. Il n'a ni TLS, ni interface graphique, ni UEFI.
 
 ## Pages
 
