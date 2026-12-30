@@ -7,6 +7,7 @@ import vm as vmmod
 from vm import Vm
 
 vmmod.IMG = sys.argv[1] if len(sys.argv) > 1 else "build/lilos.img"
+VERSION = re.search(r'LILOS_VERSION "(.+?)"', open("kernel/lilos.h", encoding="utf-8").read()).group(1)
 
 failures = []
 
@@ -68,7 +69,7 @@ def ask(vm, cmd, secret_prompt, secret, final, timeout=15):
 def groupe_base():
     vm = boot()
     assert "PANIC" not in vm.text() and "EXCEPTION" not in vm.text()
-    check(vm, "version", r"LilOS 0\.4\.0 \(x86")
+    check(vm, "version", rf"LilOS {re.escape(VERSION)} \(x86")
     check(vm, "echo salut a tous", r"\nsalut a tous\r?\n")
     check(vm, "memtest", r"memtest : OK")
     check(vm, "aide", r"ecrire[\s\S]*calculer")
