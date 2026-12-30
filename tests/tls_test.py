@@ -202,14 +202,14 @@ for nom, attendu, c, args in (("TLS 1.2 seulement", (EALERT, EPROTO), "s-ec", ["
 
 # serveur Python : fin annoncee, puis connexion coupee sans prevenir
 import ssl, threading
-ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-ctx.minimum_version = ssl.TLSVersion.TLSv1_3
 open(f"{T}/plein.pem", "w").write(open(f"{T}/s-ec.pem").read() + open(f"{T}/int-ec.pem").read())
-ctx.load_cert_chain(f"{T}/plein.pem", f"{T}/s-ec.key")
 ecoute = socket.create_server(("127.0.0.1", 0))
 
 
 def sert():
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    ctx.load_cert_chain(f"{T}/plein.pem", f"{T}/s-ec.key")
     for propre in (True, False):
         c, _ = ecoute.accept()
         s = ctx.wrap_socket(c, server_side=True)
