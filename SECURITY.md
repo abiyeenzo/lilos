@@ -27,6 +27,7 @@ LilOS est un système d'exploitation pédagogique. Il n'a pas été audité et n
 - `make test-attack` : 50 attaques lancées depuis un processus utilisateur non privilégié (appels système avec pointeurs hostiles, instructions privilégiées, accès aux ports, drapeaux CPU, débordements). Chaque attaque doit être refusée ou tuer le processus, et le système doit continuer à fonctionner.
 - `make test-netattack` : un script joue le rôle du réseau et envoie à la VM des paquets hostiles (ARP empoisonné, ping en diffusion, fragments, sommes fausses, inondation, 6000 trames mutées, trames surdimensionnées, fausses réponses DNS).
 - Failles trouvées et corrigées par ces tests : ports d'E/S accessibles depuis le ring 3 (espionnage du clavier, arrêt du système), débordement DMA possible du tampon de réception, réinitialisation incohérente du pilote.
+- Corrigé en 0.4.1 : un utilisateur pouvait remplir la table des fichiers et empêcher les autres, root compris, d'en créer.
 - Corrigé en 0.4.0 : débordement de pile du noyau par un mot de passe trop long (avant connexion), gel de la machine par l'appel système `sleep`, fuite des registres x87 entre processus, empoisonnement ARP par requête forgée, séquences d'échappement C1 vers le terminal.
 
 ## Limites connues
